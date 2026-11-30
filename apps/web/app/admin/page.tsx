@@ -976,6 +976,66 @@ export default function AdminManagementPage() {
      </div>
     )}
 
+    {/* SEASONAL THEME CONTROL BAR (NOEL / STANDARD) */}
+    <section
+     className="cms-kpi-card"
+     style={{
+      marginBottom: 14,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      flexWrap: 'wrap',
+      background: 'linear-gradient(90deg, #fff1f2 0%, #f0f9ff 55%, #ecfdf5 100%)',
+      borderColor: '#fecdd3',
+     }}
+    >
+     <div>
+      <strong style={{ fontSize: 14.5, color: '#9f1239' }}>
+       🎄 Giao diện Mùa Lễ Hội (Noel Edition):{' '}
+       <span style={{ color: overview?.seasonalTheme?.activeTheme === 'noel' ? '#15803d' : '#475569' }}>
+        {overview?.seasonalTheme?.activeTheme === 'noel' ? 'Đang kích hoạt Noel' : 'Đang ở giao diện tiêu chuẩn'}
+       </span>
+      </strong>
+      <small style={{ marginTop: 2 }}>
+       Chế độ tự động sẽ bật giao diện Giáng Sinh từ ngày 25/11 đến hết 03/01 hàng năm (giờ Việt Nam).
+      </small>
+     </div>
+     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {[
+       ['auto', '🕒 Tự động theo mùa (25/11–03/01)'],
+       ['noel', '🎄 Luôn bật Noel'],
+       ['off', '🌿 Tắt (Tiêu chuẩn)'],
+      ].map(([modeVal, label]) => {
+       const currentMode = overview?.seasonalTheme?.mode || 'auto';
+       const active = currentMode === modeVal;
+       return (
+        <button
+         key={modeVal}
+         type="button"
+         disabled={busy}
+         className={`cms-btn${active ? ' is-primary' : ''}`}
+         onClick={async () => {
+          setBusy(true);
+          setError('');
+          try {
+           await cmsApi('/admin/cms/theme', 'PATCH', { mode: modeVal });
+           setNotice(`Đã chuyển chế độ giao diện sang: ${label}`);
+           await loadOverview();
+          } catch (e) {
+           setError((e as Error).message);
+          } finally {
+           setBusy(false);
+          }
+         }}
+        >
+         {label}
+        </button>
+       );
+      })}
+     </div>
+    </section>
+
     {/* WEBSITE VISIT COUNTER PANEL */}
     <section className="cms-analytics-panel" aria-label="Bộ đếm lượt ghé thăm website">
      <div className="cms-analytics-head">

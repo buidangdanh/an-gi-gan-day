@@ -49,6 +49,11 @@ class ApiController {
   if (method === 'GET' && path === '/health') {
    return service.healthCheck();
   }
+  if (method === 'GET' && path === '/theme') {
+   service.readRate('read:' + ip, 360, 60);
+   res.setHeader('Cache-Control', 'no-store');
+   return service.adminCms.getPublicSeasonalTheme();
+  }
   if (method === 'POST' && path === '/payments/webhook') {
    return service.webhook(req);
   }
@@ -146,6 +151,7 @@ class ApiController {
    if (method === 'POST' && path === '/admin/cms/auth/google') return service.adminCms.googleLogin(s, req, res);
    if (method === 'GET' && path === '/admin/cms/overview') return service.adminCms.overview(s);
    if (method === 'PATCH' && path === '/admin/cms/analytics') return service.adminCms.adjustAnalytics(s, req.body);
+   if (method === 'PATCH' && path === '/admin/cms/theme') return service.adminCms.updateSeasonalTheme(s, req.body);
    if (method === 'GET' && path === '/admin/cms/restaurants') return service.adminCms.listRestaurants(s, req.query, req);
    if (method === 'POST' && path === '/admin/cms/restaurants') return service.adminCms.saveRestaurant(s, null, req.body);
    if (method === 'GET' && path === '/admin/cms/lifecycle') return service.adminCms.listLifecycle(s, req.query);

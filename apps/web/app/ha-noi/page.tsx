@@ -19,6 +19,16 @@ import { CardActionSheet, ProCompareModal, SuggestionCard } from '../suggestion-
 import { HeaderBar, loadSavedPlaces, SavedPlace, SAVED_PLACES_KEY, toggleLocalSavedPlace } from '../header-bar';
 import { siteName, contactEmail, copyrightText } from '../brand';
 import { withMapTab } from '../map-tab';
+import {
+ ChristmasTreeIcon,
+ DrinkCupIcon,
+ FoodBowlIcon,
+ getNoelMealGreeting,
+ isClientDateInNoelWindow,
+ SantaHatButtonIcon,
+ SeasonalThemeState,
+ SnowfallBackdrop,
+} from '../seasonal-noel';
 
 type CatalogueResponse = {
  items: Restaurant[];
@@ -149,6 +159,9 @@ export default function UnifiedDiscovery() {
  const [highlightIdx, setHighlightIdx] = useState<number | null>(null);
  const [pickedIdx, setPickedIdx] = useState<number | null>(null);
 
+ // Seasonal Noel Edition state (snow falls automatically by default when Noel is active)
+ const [isNoel, setIsNoel] = useState<boolean>(() => isClientDateInNoelWindow());
+
  const originRef = useRef<OriginState | null>(null);
  const watchId = useRef<number | undefined>(undefined);
  const requestSeq = useRef(0);
@@ -170,6 +183,11 @@ export default function UnifiedDiscovery() {
  useEffect(() => {
   setHour(new Date().getHours());
   setLocalSaved(loadSavedPlaces());
+  api<SeasonalThemeState>('/theme')
+   .then((th) => {
+    if (th?.activeTheme) setIsNoel(th.activeTheme === 'noel');
+   })
+   .catch(() => {});
   try {
    window.localStorage.removeItem(CITY_STORAGE_KEY);
    const sp = new URLSearchParams(window.location.search);
@@ -598,12 +616,13 @@ export default function UnifiedDiscovery() {
   searchInputRef.current?.blur();
  }
 
- const greeting = getMealGreeting(hour, kind);
+ const greeting = isNoel ? getNoelMealGreeting(hour, kind) : getMealGreeting(hour, kind);
  const moodList = kind === 'drink' ? DRINK_MOOD_OPTIONS : FOOD_MOOD_OPTIONS;
  const quickChips = (kind === 'drink' ? DRINK_QUICK_CHIPS : FOOD_QUICK_CHIPS).slice(0, 3);
 
  return (
-  <main className="discovery-shell">
+  <main className={`discovery-shell${isNoel ? ' is-noel-theme' : ''}`}>
+   <SnowfallBackdrop enabled={isNoel} />
    <HeaderBar
     hub={hub}
     localSaved={localSaved}
@@ -617,6 +636,7 @@ export default function UnifiedDiscovery() {
     onVisitPlaceId={visitById}
     onPreferencesChanged={handlePrefsChanged}
     onResetHome={resetToFourSuggestions}
+    noel={isNoel}
    />
 
    <section className="discovery-hero" aria-label="Gợi ý và tìm kiếm quán ăn uống gần bạn">
@@ -636,7 +656,7 @@ export default function UnifiedDiscovery() {
         className={`kind-switch-btn${kind === 'food' ? ' is-active' : ''}`}
         onClick={() => switchKind('food')}
        >
-        <span aria-hidden="true">🍜</span>
+        <FoodBowlIcon />
         <span>Món ăn</span>
        </button>
        <button
@@ -646,7 +666,7 @@ export default function UnifiedDiscovery() {
         className={`kind-switch-btn is-drink${kind === 'drink' ? ' is-active' : ''}`}
         onClick={() => switchKind('drink')}
        >
-        <span aria-hidden="true">🧋</span>
+        <DrinkCupIcon />
         <span>Đồ uống</span>
        </button>
       </div>
@@ -802,6 +822,7 @@ export default function UnifiedDiscovery() {
          onToggleLike={toggleLike}
          onSelectCard={(rest, dist) => setActiveCard({ restaurant: rest, distance: dist })}
          onVisit={(rest) => visitById(rest.id)}
+         noel={isNoel}
         />
        ))}
       </div>
@@ -858,29 +879,32 @@ export default function UnifiedDiscovery() {
         <div className="decision-bar">
          <button
           type="button"
-          className={`shuffle-btn${kind === 'drink' ? ' is-drink' : ''}`}
+          className={`shuffle-btn${kind === 'drink' ? ' is-drink' : ''}${isNoel ? ' is-noel-pine-btn' : ''}`}
           disabled={loading || busy || picking}
           onClick={nextFour}
          >
-          <span>
-           {loading
-            ? 'Đang đổi gợi ý…'
-            : data.hasMore
-             ? kind === 'drink'
-               ? 'Đổi 4 quán uống khác'
-               : 'Đổi 4 quán ăn khác'
-             : 'Quay lại từ đầu'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+           {isNoel && <ChristmasTreeIcon size={16} />}
+           <span>
+            {loading
+             ? 'Đang đổi gợi ý…'
+             : data.hasMore
+              ? kind === 'drink'
+                ? 'Đổi 4 quán uống khác'
+                : 'Đổi 4 quán ăn khác'
+              : 'Quay lại từ đầu'}
+           </span>
           </span>
           <span aria-hidden="true">↻</span>
          </button>
 
          <button
           type="button"
-          className="quick-pick-btn"
+          className={`quick-pick-btn${isNoel ? ' is-noel-btn' : ''}`}
           disabled={loading || busy || picking || !displayedCards.length}
           onClick={quickDecide}
          >
-          <span aria-hidden="true">✦</span>
+          {isNoel ? <SantaHatButtonIcon size={20} /> : <span aria-hidden="true">✦</span>}
           <span>{picking ? 'Đang chọn…' : kind === 'drink' ? 'Chốt hộ 1 quán' : 'Chốt hộ 1 món'}</span>
          </button>
         </div>

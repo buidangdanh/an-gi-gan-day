@@ -71,6 +71,7 @@ const server = http.createServer((req, res) => {
   pathname === '/api/library' ||
   pathname === '/api/compare' ||
   pathname === '/api/health' ||
+  pathname === '/api/theme' ||
   pathname === '/api/directory' ||
   pathname === '/api/restaurants' ||
   /^\/api\/restaurants\/[a-f0-9-]{36}(\/eligibility)?$/.test(pathname) ||
@@ -107,6 +108,7 @@ const server = http.createServer((req, res) => {
   (isHttpsPublicGateway && (
    pathname === '/api/admin/cms/auth/google' ||
    pathname === '/api/admin/cms/analytics' ||
+   pathname === '/api/admin/cms/theme' ||
    pathname === '/api/admin/cms/restaurants' ||
    /^\/api\/admin\/cms\/restaurants\/[a-f0-9-]{36}(\/restore)?$/.test(pathname) ||
    /^\/api\/admin\/cms\/(accounts|reviews|reports)\/[a-f0-9-]{36}$/.test(pathname)

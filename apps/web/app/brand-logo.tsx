@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useId } from 'react';
+import { SantaHatBadge } from './seasonal-noel';
 
 type BrandLogoProps = {
  size?: 'header' | 'card' | 'compact';
  className?: string;
+ noel?: boolean;
 };
 
 const STICK_UPPER =
@@ -17,14 +19,14 @@ const STICK_LOWER =
  * combining a stylized 'Q' magnifying-glass search lens with a Vietnamese bowl ('cái bát')
  * and a pair of tapered chopsticks ('đôi đũa') interwoven over the upper-right lens ring.
  */
-export function BrandLogo({ size = 'header', className = '' }: BrandLogoProps) {
+export function BrandLogo({ size = 'header', className = '', noel = false }: BrandLogoProps) {
  const rawId = useId().replace(/[^a-zA-Z0-9]/g, '');
  const bgId = `tqBg_${rawId}`;
  const glowId = `tqGlow_${rawId}`;
  const iceId = `tqIce_${rawId}`;
  const maskQId = `tqMaskQ_${rawId}`;
 
- return (
+ const mark = (
   <svg
    xmlns="http://www.w3.org/2000/svg"
    viewBox="0 0 72 72"
@@ -101,4 +103,14 @@ export function BrandLogo({ size = 'header', className = '' }: BrandLogoProps) {
    />
   </svg>
  );
+
+ if (noel && size === 'header') {
+  return (
+   <span className="brand-noel-wrap">
+    {mark}
+    <SantaHatBadge />
+   </span>
+  );
+ }
+ return mark;
 }

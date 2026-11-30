@@ -2914,3 +2914,256 @@
   grid-template-columns: 1fr;
  }
 }
+
+/* ==========================================================================
+   Seasonal Noel Edition — Phương án 2 (Rộn ràng Lễ hội · Vector SVG & GPU CSS)
+   ========================================================================== */
+
+.discovery-shell.is-noel-theme {
+ position: relative;
+}
+
+/* 1. Brand Logo with Perched Santa Hat */
+.brand-noel-wrap {
+ position: relative;
+ display: inline-block;
+ width: 36px;
+ height: 36px;
+ flex-shrink: 0;
+}
+
+.brand-santa-hat {
+ position: absolute;
+ top: -12px;
+ left: -9px;
+ width: 32px;
+ height: 25px;
+ pointer-events: none;
+ filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.25));
+ transform: rotate(-6deg);
+ transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+ z-index: 3;
+}
+
+.discovery-brand:hover .brand-santa-hat {
+ transform: rotate(-12deg) translateY(-1px) scale(1.06);
+}
+
+.noel-brand-sub {
+ font-size: 10px;
+ font-weight: 800;
+ letter-spacing: 0.04em;
+ text-transform: uppercase;
+ color: #dc2626;
+ margin-top: 1px;
+}
+
+/* 2. Festive Topbar + Glowing Pine Fairy Lights Garland */
+.discovery-topbar.is-noel-topbar {
+ position: relative;
+ overflow: visible;
+ margin-bottom: 24px;
+ border-color: #bae0fd;
+ background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 250, 255, 0.95) 100%);
+ box-shadow: 0 8px 26px rgba(2, 132, 199, 0.09), inset 0 1px 0 #ffffff;
+}
+
+.noel-lights-garland {
+ position: absolute;
+ left: 14px;
+ right: 14px;
+ bottom: -17px;
+ height: 18px;
+ pointer-events: none;
+ overflow: hidden;
+ z-index: 2;
+}
+
+.noel-lights-svg {
+ width: 100%;
+ height: 100%;
+ display: block;
+}
+
+.noel-bulb-group {
+ animation: noelBulbTwinkle 3.4s ease-in-out infinite;
+}
+
+@keyframes noelBulbTwinkle {
+ 0%, 100% { opacity: 0.96; }
+ 50% { opacity: 0.48; }
+}
+
+/* 3. Snowfall Layer & Toggle Pill */
+.noel-snow-layer {
+ position: fixed;
+ inset: 0;
+ pointer-events: none;
+ overflow: hidden;
+ z-index: 5;
+}
+
+.noel-flake {
+ position: fixed;
+ top: -24px;
+ border-radius: 50%;
+ background: radial-gradient(circle, #ffffff 35%, rgba(186, 230, 253, 0.85) 100%);
+ box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+ color: #ffffff;
+ filter: drop-shadow(0 1px 3px rgba(2, 132, 199, 0.28));
+ will-change: transform;
+ animation-name: noelSnowFall;
+ animation-timing-function: linear;
+ animation-iteration-count: infinite;
+}
+
+.noel-flake.is-crystal {
+ background: transparent;
+ box-shadow: none;
+ color: #ffffff;
+ filter: drop-shadow(0 1px 4px rgba(2, 132, 199, 0.45));
+}
+
+@keyframes noelSnowFall {
+ 0% {
+  transform: translate3d(0, -30px, 0) rotate(0deg);
+ }
+ 50% {
+  transform: translate3d(var(--snow-drift, 16px), 50vh, 0) rotate(180deg);
+ }
+ 100% {
+  transform: translate3d(0, 106vh, 0) rotate(360deg);
+ }
+}
+
+.noel-snow-toggle {
+ display: inline-flex;
+ align-items: center;
+ gap: 6px;
+ padding: 8px 12px;
+ min-height: 40px;
+ border-radius: 999px;
+ background: #ffffff;
+ border: 1px solid #bae0fd;
+ color: #475569;
+ font-size: 12px;
+ font-weight: 700;
+ transition: all 0.15s ease;
+}
+
+.noel-snow-toggle.is-on {
+ background: linear-gradient(135deg, #e0f2fe, #f0f9ff);
+ border-color: #7dd3fc;
+ color: #0369a1;
+}
+
+.noel-snow-toggle:hover {
+ border-color: #38bdf8;
+ transform: translateY(-1px);
+}
+
+/* 4. Noel Greeting Accent */
+.is-noel-theme .discovery-heading em {
+ color: #dc2626;
+}
+
+/* 5. Festive Frost Cap & Holly Corner on Restaurant Cards */
+.food-card.is-noel-card {
+ position: relative;
+ border-color: #cbe3f8;
+}
+
+.noel-card-frost-cap {
+ position: absolute;
+ top: 0;
+ left: 0;
+ right: 0;
+ height: 5px;
+ background: linear-gradient(90deg, rgba(255,255,255,0.95) 0%, #e0f2fe 35%, #ffffff 50%, #fecdd3 75%, rgba(255,255,255,0.95) 100%);
+ z-index: 4;
+ pointer-events: none;
+}
+
+.noel-card-holly {
+ position: absolute;
+ bottom: 9px;
+ right: 10px;
+ width: 22px;
+ height: 22px;
+ z-index: 3;
+ pointer-events: none;
+ opacity: 0.92;
+ filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+/* Spotlight & Picked State in Noel Edition */
+.food-card.is-noel-card.is-highlighted {
+ border-color: #f59e0b;
+ box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.42), 0 16px 36px rgba(220, 38, 38, 0.18);
+}
+
+.food-card.is-noel-card.is-picked {
+ border-color: #dc2626;
+ box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28), 0 18px 42px rgba(220, 38, 38, 0.22);
+}
+
+.card-float-badge.is-pick.is-noel-pick {
+ background: linear-gradient(135deg, #dc2626 0%, #b91c1c 60%, #991b1b 100%);
+ border: 1px solid rgba(253, 224, 71, 0.65);
+ color: #ffffff;
+ box-shadow: 0 4px 14px rgba(220, 38, 38, 0.4);
+}
+
+/* 6. Festive Pine-Green "Đổi 4 quán ăn khác" & Holly-Red Santa-Hat "Chốt hộ 1 món" */
+.shuffle-btn.is-noel-pine-btn,
+.shuffle-btn.is-drink.is-noel-pine-btn {
+ background: linear-gradient(135deg, #15803d 0%, #166534 55%, #14532d 100%);
+ color: #ffffff;
+ border: 1px solid #4ade80;
+ box-shadow: 0 8px 22px rgba(21, 128, 61, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.shuffle-btn.is-noel-pine-btn:hover:not(:disabled),
+.shuffle-btn.is-drink.is-noel-pine-btn:hover:not(:disabled) {
+ background: linear-gradient(135deg, #166534 0%, #14532d 60%, #052e16 100%);
+ box-shadow: 0 10px 26px rgba(21, 128, 61, 0.36);
+ transform: translateY(-1px);
+}
+
+.quick-pick-btn.is-noel-btn {
+ background: linear-gradient(135deg, #dc2626 0%, #e11d48 55%, #b91c1c 100%);
+ color: #ffffff;
+ border: 1px solid #fda4af;
+ box-shadow: 0 8px 22px rgba(220, 38, 38, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.quick-pick-btn.is-noel-btn:hover:not(:disabled) {
+ background: linear-gradient(135deg, #b91c1c 0%, #be123c 55%, #991b1b 100%);
+ box-shadow: 0 10px 26px rgba(220, 38, 38, 0.36);
+ transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+ .noel-flake,
+ .noel-bulb-group {
+  animation: none !important;
+ }
+ .noel-snow-layer {
+  display: none;
+ }
+}
+
+@media (max-width: 640px) {
+ .noel-lights-garland {
+  left: 8px;
+  right: 8px;
+  bottom: -14px;
+  height: 15px;
+ }
+ .noel-snow-toggle span {
+  display: none;
+ }
+ .noel-snow-toggle {
+  padding: 8px 10px;
+ }
+}

@@ -210,6 +210,21 @@ function currentVietnamDate(): string {
  }).format(new Date());
 }
 
+export type SeasonalThemeMode = 'auto' | 'noel' | 'off';
+
+export function resolveActiveSeasonalTheme(mode: SeasonalThemeMode, vnDate = currentVietnamDate()): 'noel' | 'standard' {
+ if (mode === 'noel') return 'noel';
+ if (mode === 'off') return 'standard';
+ const [, mmStr, ddStr] = vnDate.split('-');
+ const mm = Number(mmStr);
+ const dd = Number(ddStr);
+ // Auto Noel window: Nov 25 -> Dec 31 and Jan 1 -> Jan 3
+ if ((mm === 11 && dd >= 25) || mm === 12 || (mm === 1 && dd <= 3)) {
+  return 'noel';
+ }
+ return 'standard';
+}
+
 const CITY_CENTERS: Record<string, { lat: number; lng: number }> = {
  'ha-noi': { lat: 21.0285, lng: 105.8542 },
  'ho-chi-minh': { lat: 10.7769, lng: 106.7009 },
@@ -287,7 +302,48 @@ export function detectVisitingCity(req?: Request, explicitLat?: number | null, e
 }
 
 export class AdminCmsService {
+ private themeCache: { value: { mode: SeasonalThemeMode; activeTheme: 'noel' | 'standard' }; expiresAt: number } | null = null;
+
  constructor(private readonly deps: AdminCmsDeps) {}
+
+ async getPublicSeasonalTheme(): Promise<{ mode: SeasonalThemeMode; activeTheme: 'noel' | 'standard' }> {
+  if (this.themeCache && this.themeCache.expiresAt > Date.now() && process.env.NODE_ENV !== 'test') {
+   return this.themeCache.value;
+  }
+  let mode: SeasonalThemeMode = 'auto';
+  try {
+   const r = await readPool.query('SELECT seasonal_theme FROM site_visit_totals WHERE id = 1');
+   const raw = r.rows[0]?.seasonal_theme;
+   if (raw === 'auto' || raw === 'noel' || raw === 'off') mode = raw;
+  } catch {
+   mode = 'auto';
+  }
+  const value = { mode, activeTheme: resolveActiveSeasonalTheme(mode) };
+  this.themeCache = { value, expiresAt: Date.now() + 10_000 };
+  return value;
+ }
+
+ async updateSeasonalTheme(s: AdminSessionRow, rawBody: unknown) {
+  const admin = await this.requireGoogleAdmin(s);
+  const b = z
+   .object({
+    mode: z.enum(['auto', 'noel', 'off']),
+   })
+   .strict()
+   .parse(rawBody);
+
+  await transaction(async (c) => {
+   await c.query('UPDATE site_visit_totals SET seasonal_theme = $1, updated_at = now() WHERE id = 1', [b.mode]);
+   await c.query("INSERT INTO audit(actor, action, target, detail) VALUES($1, 'cms-theme-update', 'site_visit_totals', $2)", [
+    admin.email,
+    JSON.stringify(b),
+   ]);
+  });
+
+  const value = { mode: b.mode, activeTheme: resolveActiveSeasonalTheme(b.mode) };
+  this.themeCache = { value, expiresAt: Date.now() + 10_000 };
+  return { ok: true, ...value };
+ }
 
  private async inspectAdminSession(s: AdminSessionRow) {
   const allowedEmail = getAllowedAdminEmail();
@@ -619,8 +675,14 @@ export class AdminCmsService {
 
   const rawPv = Number(tot.total_pageviews || 0);
   const offsetPv = Number(tot.manual_offset_pageviews || 0);
+  const themeMode: SeasonalThemeMode =
+   tot.seasonal_theme === 'noel' || tot.seasonal_theme === 'off' ? tot.seasonal_theme : 'auto';
 
   return {
+   seasonalTheme: {
+    mode: themeMode,
+    activeTheme: resolveActiveSeasonalTheme(themeMode),
+   },
    analytics: {
     totalPageviews: Math.max(0, rawPv + offsetPv),
     rawPageviews: rawPv,

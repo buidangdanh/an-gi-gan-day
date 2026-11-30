@@ -10,6 +10,7 @@ import {
  Restaurant,
 } from './api';
 import { BrandLogo } from './brand-logo';
+import { FestiveLightsGarland } from './seasonal-noel';
 
 export type SavedPlace = {
  id: string;
@@ -113,6 +114,7 @@ type HeaderProps = {
  onVisitPlaceId: (id: string) => void;
  onPreferencesChanged?: (prefs: AccountPreferences) => void;
  onResetHome?: () => void;
+ noel?: boolean;
 };
 
 export function HeaderBar({
@@ -126,6 +128,7 @@ export function HeaderBar({
  onVisitPlaceId,
  onPreferencesChanged,
  onResetHome,
+ noel = false,
 }: HeaderProps) {
  const [open, setOpen] = useState(false);
  const [tab, setTab] = useState<HubTab>('profile');
@@ -817,7 +820,8 @@ export function HeaderBar({
 
  return (
   <>
-   <header className="discovery-topbar">
+   <header className={`discovery-topbar${noel ? ' is-noel-topbar' : ''}`}>
+    {noel && <FestiveLightsGarland />}
     <div className="topbar-left">
      <a
       href="/"
@@ -829,11 +833,12 @@ export function HeaderBar({
        }
       }}
      >
-      <BrandLogo size="header" />
+      <BrandLogo size="header" noel={noel} />
       <span className="discovery-brand-text">
        <span className="discovery-brand-name">
         Tìm quán <em>ngon</em>
        </span>
+       {noel && <span className="noel-brand-sub">Mùa Giáng Sinh</span>}
       </span>
      </a>
     </div>

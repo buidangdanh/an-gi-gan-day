@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, PopularityBadgeKind, Restaurant, UserCollection } from './api';
 import { BrandLogo } from './brand-logo';
+import { ChristmasTreeIcon, HollyCornerSprig } from './seasonal-noel';
 
 export function getPopularityInfo(
  badge?: PopularityBadgeKind | null,
@@ -31,12 +32,13 @@ type CardProps = {
  onSelectCard?: (restaurant: Restaurant, distance: number | null) => void;
  onToggleLike?: (restaurant: Restaurant) => void;
  onVisit: (restaurant: Restaurant) => void;
+ noel?: boolean;
 };
 
 export function dishTone(group: string): { cls: string; glyph: string } {
  const g = group.toLowerCase();
  if (/cà phê/.test(g)) return { cls: 'tone-coffee', glyph: '☕' };
- if (/trà sữa|trà|đồ uống/.test(g)) return { cls: 'tone-tea', glyph: '🧋' };
+ if (/trà sữa|trà|đồ uống/.test(g)) return { cls: 'tone-tea', glyph: '🍹' };
  if (/bar|bia/.test(g)) return { cls: 'tone-chill', glyph: '🍻' };
  if (/phở|bún|miến|cháo|mì|hủ tiếu|bánh canh|bánh đa/.test(g)) return { cls: 'tone-broth', glyph: '🍜' };
  if (/lẩu|nướng|hải sản|hàn|nhật|trung/.test(g)) return { cls: 'tone-feast', glyph: '🍲' };
@@ -56,13 +58,15 @@ export function formatDistance(meters: number | null): string | null {
 export function BrandPlaceholder({
  glyph,
  variant = 'card',
+ noel = false,
 }: {
  glyph: string;
  variant?: 'card' | 'sheet' | 'compact';
+ noel?: boolean;
 }) {
  return (
   <div
-   className={`food-card-illustration${variant === 'sheet' ? ' is-large' : variant === 'compact' ? ' is-compact' : ''}`}
+   className={`food-card-illustration${variant === 'sheet' ? ' is-large' : variant === 'compact' ? ' is-compact' : ''}${noel ? ' is-noel' : ''}`}
    role="img"
    aria-label="Ảnh đại diện mặc định Tìm quán ngon"
   >
@@ -74,7 +78,7 @@ export function BrandPlaceholder({
    >
     <defs>
      <radialGradient id="agGlow" cx="78%" cy="22%" r="65%">
-      <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.38" />
+      <stop offset="0%" stopColor={noel ? '#fde68a' : '#7dd3fc'} stopOpacity={noel ? '0.32' : '0.38'} />
       <stop offset="55%" stopColor="#38bdf8" stopOpacity="0.10" />
       <stop offset="100%" stopColor="#0c4a6e" stopOpacity="0" />
      </radialGradient>
@@ -83,6 +87,19 @@ export function BrandPlaceholder({
     <circle cx="330" cy="48" r="88" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="1.2" />
     <circle cx="330" cy="48" r="56" fill="none" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 5" strokeWidth="1.2" />
     <circle cx="62" cy="212" r="74" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="1.2" />
+    {noel && (
+     <g stroke="rgba(255,255,255,0.34)" strokeWidth="1.6" strokeLinecap="round">
+      <line x1="54" y1="34" x2="54" y2="54" />
+      <line x1="45" y1="39" x2="63" y2="49" />
+      <line x1="63" y1="39" x2="45" y2="49" />
+      <line x1="348" y1="184" x2="348" y2="202" />
+      <line x1="340" y1="188" x2="356" y2="198" />
+      <line x1="356" y1="188" x2="340" y2="198" />
+      <circle cx="118" cy="42" r="2.2" fill="rgba(255,255,255,0.42)" stroke="none" />
+      <circle cx="292" cy="36" r="2.6" fill="rgba(253,224,71,0.55)" stroke="none" />
+      <circle cx="318" cy="96" r="1.8" fill="rgba(255,255,255,0.38)" stroke="none" />
+     </g>
+    )}
    </svg>
 
    <div className="brand-fallback-lockup" aria-hidden="true">
@@ -111,6 +128,7 @@ export function SuggestionCard({
  onSelectCard,
  onToggleLike,
  onVisit,
+ noel = false,
 }: CardProps) {
  const [imgFailed, setImgFailed] = useState(false);
 
@@ -131,9 +149,10 @@ export function SuggestionCard({
 
  return (
   <article
-   className={`food-card ${tone.cls}${w ? ' aura-' + w.aura : ''}${showImage ? ' has-photo' : ' no-photo'}${highlighted ? ' is-highlighted' : ''}${picked ? ' is-picked' : ''}`}
+   className={`food-card ${tone.cls}${w ? ' aura-' + w.aura : ''}${showImage ? ' has-photo' : ' no-photo'}${highlighted ? ' is-highlighted' : ''}${picked ? ' is-picked' : ''}${noel ? ' is-noel-card' : ''}`}
    aria-label={`${dishName} tại ${r.name}`}
   >
+   {noel && <div className="noel-card-frost-cap" aria-hidden="true" />}
    <div
     className="food-card-media"
     role="button"
@@ -157,9 +176,10 @@ export function SuggestionCard({
       onError={() => setImgFailed(true)}
      />
     ) : (
-     <BrandPlaceholder glyph={tone.glyph} variant="card" />
+     <BrandPlaceholder glyph={tone.glyph} variant="card" noel={noel} />
     )}
     <div className="food-card-scrim" aria-hidden="true" />
+    {noel && <HollyCornerSprig />}
 
     <div className="food-card-top-badges">
      {onToggleLike ? (
@@ -179,7 +199,15 @@ export function SuggestionCard({
      )}
 
      {picked ? (
-      <span className="card-float-badge is-pick">✦ Chốt quán này!</span>
+      <span className={`card-float-badge is-pick${noel ? ' is-noel-pick' : ''}`}>
+       {noel ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+         <ChristmasTreeIcon size={14} /> Chốt quán đón Noel!
+        </span>
+       ) : (
+        '✦ Chốt quán này!'
+       )}
+      </span>
      ) : distText ? (
       <span className="card-float-badge is-dist">{distText}</span>
      ) : null}
