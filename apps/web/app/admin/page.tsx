@@ -97,6 +97,9 @@ type FullRestaurantRecord = {
  image_url: string | null;
  image_checked_at: string | null;
  popularity_badge: string | null;
+ occasion_override?: 'date' | 'solo' | 'none' | null;
+ date_votes?: number;
+ solo_votes?: number;
  popularity_saves: number;
  popularity_reviews: number;
  popularity_rating: number | null;
@@ -139,6 +142,7 @@ type EditorDraft = {
  price_max: string;
  image_url: string;
  popularity_badge: string;
+ occasion_override: string;
  popularity_saves: string;
  popularity_reviews: string;
  popularity_rating: string;
@@ -171,6 +175,7 @@ function emptyEditorDraft(): EditorDraft {
   price_max: '',
   image_url: '',
   popularity_badge: 'worth_try',
+  occasion_override: '',
   popularity_saves: '0',
   popularity_reviews: '0',
   popularity_rating: '',
@@ -212,6 +217,7 @@ function recordToDraft(r: FullRestaurantRecord): EditorDraft {
   price_max: r.price_max === null || r.price_max === undefined ? '' : String(r.price_max),
   image_url: r.image_url || '',
   popularity_badge: r.popularity_badge || '',
+  occasion_override: r.occasion_override || '',
   popularity_saves: String(r.popularity_saves ?? 0),
   popularity_reviews: String(r.popularity_reviews ?? 0),
   popularity_rating: r.popularity_rating === null || r.popularity_rating === undefined ? '' : String(r.popularity_rating),
@@ -266,6 +272,7 @@ function draftToPayload(d: EditorDraft) {
   price_max: parseIntVal(d.price_max, null),
   image_url: d.image_url.trim() || null,
   popularity_badge: d.popularity_badge || null,
+  occasion_override: d.occasion_override || null,
   popularity_saves: Math.max(0, parseIntVal(d.popularity_saves, 0) ?? 0),
   popularity_reviews: Math.max(0, parseIntVal(d.popularity_reviews, 0) ?? 0),
   popularity_rating: parseNum(d.popularity_rating),
@@ -1986,6 +1993,15 @@ export default function AdminManagementPage() {
          <dd>
           <b>Lượt thả tim:</b> {detailRecord.popularity_saves.toLocaleString('vi-VN')} ❤️ (Tài khoản đang lưu: {detailRecord.live_favorites_count ?? 0}) <br />
           <b>Điểm xếp hạng ưu tiên:</b> {Number(detailRecord.popularity_score || 0).toFixed(2)} / 100 · <b>Huy hiệu:</b> {detailRecord.popularity_badge || 'null'} <br />
+          <b>Nhãn Hẹn hò / Đi 1 mình:</b>{' '}
+          {detailRecord.occasion_override === 'date'
+           ? '💑 Hợp hẹn hò (Admin chọn)'
+           : detailRecord.occasion_override === 'solo'
+             ? '🎧 Hợp đi một mình (Admin chọn)'
+             : detailRecord.occasion_override === 'none'
+               ? '🚫 Đã tắt nhãn'
+               : '🤖 Tự động theo quy tắc'}{' '}
+          · <b>Phiếu cộng đồng:</b> 💑 {detailRecord.date_votes ?? 0} · 🎧 {detailRecord.solo_votes ?? 0} <br />
           <b>Điểm nguồn tham khảo:</b> {detailRecord.popularity_rating ?? 'null'} / 10 ({detailRecord.popularity_reviews.toLocaleString('vi-VN')} lượt đánh giá nguồn)
          </dd>
         </div>
@@ -2329,6 +2345,19 @@ export default function AdminManagementPage() {
              <option value="popular">❤️ Nhiều người ưa chuộng (popular)</option>
              <option value="good_rating">⭐ Đánh giá tốt (good_rating)</option>
              <option value="worth_try">✨ Quán đáng thử (worth_try)</option>
+            </select>
+           </div>
+
+           <div className="cms-field">
+            <label>Nhãn Hẹn hò / Đi một mình (occasion_override)</label>
+            <select
+             value={draft.occasion_override}
+             onChange={(e) => setDraft({ ...draft, occasion_override: e.target.value })}
+            >
+             <option value="">🤖 Tự động theo quy tắc (null)</option>
+             <option value="date">💑 Hợp hẹn hò (Admin tuyển chọn — ưu tiên số 1)</option>
+             <option value="solo">🎧 Hợp đi một mình (Admin tuyển chọn — ưu tiên số 1)</option>
+             <option value="none">🚫 Không gắn nhãn cho quán này (none)</option>
             </select>
            </div>
 

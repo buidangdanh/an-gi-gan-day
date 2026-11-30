@@ -79,6 +79,7 @@ before(async () => {
   '012_auth_security_and_verification.sql',
   '013_admin_cms_and_analytics.sql',
   '014_seasonal_theme.sql',
+  '015_occasion_suitability.sql',
  ]) {
   await db.query(readFileSync('db/' + f, 'utf8'));
  }
@@ -345,4 +346,185 @@ test('Bộ đếm lượt ghé thăm website, đầy đủ 100% thông tin quán
  assert.equal(fromDanangIp.status, 200);
  assert.equal(fromDanangIp.data.preferredCity, 'da-nang');
  assert.equal(fromDanangIp.data.items[0].city_slug, 'da-nang');
+});
+
+test('Nhãn Hẹn hò & Đi một mình (A Tự động + B Admin chọn tay + C Cộng đồng xác nhận ≥3 phiếu)', async () => {
+ const guest = (await call('/session')).cookie;
+ mockGoogleTokens['tok_owner_occ'] = {
+  subject: 'google-sub-hnverynice-001',
+  name: 'Admin Tìm Quán Ngon',
+  email: 'hnverynice@gmail.com',
+  emailVerified: true,
+ };
+ const loginRes = await call('/admin/cms/auth/google', {
+  method: 'POST',
+  cookie: guest,
+  body: { token: 'tok_owner_occ' },
+ });
+ assert.equal(loginRes.status, 200);
+ const adminCookie = loginRes.cookie!;
+
+ // 1. Create Auto Date spot, Community Date spot, Admin Date spot, Plain Hotpot (no false positive), and Solo Pho in Hue
+ const autoDateRes = await call('/admin/cms/restaurants', {
+  method: 'POST',
+  cookie: adminCookie,
+  body: {
+   name: 'Sushi Kei Huế',
+   address: '12 Lê Lợi, Huế',
+   city_slug: 'hue',
+   lat: 16.4637,
+   lng: 107.5909,
+   primary_group: 'ẩm thực Nhật',
+   popularity_saves: 50,
+   popularity_badge: 'top_fav',
+   source: 'Test Occasion A',
+  },
+ });
+ assert.equal(autoDateRes.status, 200);
+ const autoDateId = autoDateRes.data.restaurant.id;
+
+ const commSpotRes = await call('/admin/cms/restaurants', {
+  method: 'POST',
+  cookie: adminCookie,
+  body: {
+   name: 'Tiệm Trà Chiều Bên Sông',
+   address: '15 Lê Lợi, Huế',
+   city_slug: 'hue',
+   lat: 16.464,
+   lng: 107.5912,
+   primary_group: 'cà phê',
+   popularity_saves: 2,
+   popularity_badge: null,
+   source: 'Test Occasion C',
+  },
+ });
+ assert.equal(commSpotRes.status, 200);
+ const commSpotId = commSpotRes.data.restaurant.id;
+
+ const adminDateRes = await call('/admin/cms/restaurants', {
+  method: 'POST',
+  cookie: adminCookie,
+  body: {
+   name: 'Bistro Sông Hương Tuyển Chọn',
+   address: '20 Lê Lợi, Huế',
+   city_slug: 'hue',
+   lat: 16.4645,
+   lng: 107.5918,
+   primary_group: 'nhà hàng',
+   occasion_override: 'date',
+   popularity_saves: 0,
+   popularity_badge: null,
+   source: 'Test Occasion B',
+  },
+ });
+ assert.equal(adminDateRes.status, 200);
+ const adminDateId = adminDateRes.data.restaurant.id;
+ assert.equal(adminDateRes.data.restaurant.occasion_override, 'date');
+
+ const plainHotpotRes = await call('/admin/cms/restaurants', {
+  method: 'POST',
+  cookie: adminCookie,
+  body: {
+   name: 'Quán Lẩu Bình Dân Xóm Nhỏ',
+   address: '88 Ngõ Nhỏ, Huế',
+   city_slug: 'hue',
+   lat: 16.466,
+   lng: 107.595,
+   primary_group: 'lẩu',
+   image_url: null,
+   popularity_saves: 0,
+   popularity_badge: null,
+   source: 'Test No False Positive',
+  },
+ });
+ assert.equal(plainHotpotRes.status, 200);
+ const plainHotpotId = plainHotpotRes.data.restaurant.id;
+
+ const soloPhoRes = await call('/admin/cms/restaurants', {
+  method: 'POST',
+  cookie: adminCookie,
+  body: {
+   name: 'Phở Bò Sáng Sớm Huế',
+   address: '5 Hùng Vương, Huế',
+   city_slug: 'hue',
+   lat: 16.4632,
+   lng: 107.5905,
+   primary_group: 'phở bò',
+   popularity_saves: 5,
+   source: 'Test Solo',
+  },
+ });
+ assert.equal(soloPhoRes.status, 200);
+ const soloPhoId = soloPhoRes.data.restaurant.id;
+
+ // Verify A: plain unphotographed 0-save hotpot does NOT get false-positive date badge
+ const plainDetail = await call('/restaurants/' + plainHotpotId);
+ assert.equal(plainDetail.status, 200);
+ assert.equal(plainDetail.data.occasion_info, null);
+
+ // Verify A: auto date & auto solo badges
+ const autoDetail = await call('/restaurants/' + autoDateId);
+ assert.equal(autoDetail.data.occasion_info?.kind, 'date');
+ assert.equal(autoDetail.data.occasion_info?.tier, 'auto');
+ assert.equal(autoDetail.data.occasion_info?.badgeLabel, 'Gợi ý hẹn hò');
+
+ const soloDetail = await call('/restaurants/' + soloPhoId);
+ assert.equal(soloDetail.data.occasion_info?.kind, 'solo');
+ assert.equal(soloDetail.data.occasion_info?.tier, 'auto');
+ assert.equal(soloDetail.data.occasion_info?.badgeLabel, 'Gợi ý đi 1 mình');
+
+ // Verify C: 3 distinct visitors confirm 'date' -> upgrades to tier 'community'
+ const v1 = await call('/restaurants/' + commSpotId + '/occasion-vote', { method: 'POST', body: { occasion: 'date' } });
+ assert.equal(v1.status, 200);
+ assert.equal(v1.data.myVote, 'date');
+ assert.equal(v1.data.date_votes, 1);
+
+ // Clicking same choice from same session toggles off; switching to 'solo' then back to 'date' stays 1 vote per voter
+ const v1ToggleOff = await call('/restaurants/' + commSpotId + '/occasion-vote', {
+  method: 'POST',
+  cookie: v1.cookie,
+  body: { occasion: 'date' },
+ });
+ assert.equal(v1ToggleOff.data.myVote, null);
+ assert.equal(v1ToggleOff.data.date_votes, 0);
+
+ const v1Solo = await call('/restaurants/' + commSpotId + '/occasion-vote', {
+  method: 'POST',
+  cookie: v1.cookie,
+  body: { occasion: 'solo' },
+ });
+ assert.equal(v1Solo.data.solo_votes, 1);
+
+ const v1BackToDate = await call('/restaurants/' + commSpotId + '/occasion-vote', {
+  method: 'POST',
+  cookie: v1.cookie,
+  body: { occasion: 'date' },
+ });
+ assert.equal(v1BackToDate.data.solo_votes, 0);
+ assert.equal(v1BackToDate.data.date_votes, 1);
+
+ const v2 = await call('/restaurants/' + commSpotId + '/occasion-vote', { method: 'POST', body: { occasion: 'date' } });
+ assert.equal(v2.data.date_votes, 2);
+ assert.equal(v2.data.occasion_info?.tier, 'auto');
+
+ const v3 = await call('/restaurants/' + commSpotId + '/occasion-vote', { method: 'POST', body: { occasion: 'date' } });
+ assert.equal(v3.data.date_votes, 3);
+ assert.equal(v3.data.occasion_info?.tier, 'community');
+ assert.equal(v3.data.occasion_info?.badgeLabel, '✓ Hợp hẹn hò');
+
+ // Verify Priority Ranking: Admin selected (0 saves) -> Community confirmed (2 saves) -> Auto (50 saves)!
+ const dirDate = await call('/directory?city=hue&occasion=date&lat=16.4637&lng=107.5909');
+ assert.equal(dirDate.status, 200);
+ const orderedIds = dirDate.data.items.map((x: any) => x.id);
+ assert.equal(orderedIds[0], adminDateId);
+ assert.equal(orderedIds[1], commSpotId);
+ assert.equal(orderedIds[2], autoDateId);
+ assert.ok(!orderedIds.includes(plainHotpotId));
+ assert.ok(!orderedIds.includes(soloPhoId));
+
+ // Verify Solo filter returns solo spots cleanly
+ const dirSolo = await call('/directory?city=hue&occasion=solo&lat=16.4637&lng=107.5909');
+ assert.equal(dirSolo.status, 200);
+ assert.ok(dirSolo.data.items.some((x: any) => x.id === soloPhoId));
+ assert.ok(!dirSolo.data.items.some((x: any) => x.id === adminDateId));
 });

@@ -50,6 +50,18 @@ export type SpotWeather = {
 
 export type PopularityBadgeKind = 'top_fav' | 'popular' | 'good_rating' | 'worth_try';
 
+export type OccasionKind = 'date' | 'solo';
+
+export type OccasionInfo = {
+ kind: OccasionKind;
+ tier: 'admin' | 'community' | 'auto';
+ badgeLabel: string;
+ detailTitle: string;
+ reason: string;
+ dateVotes: number;
+ soloVotes: number;
+};
+
 export type Restaurant = {
  id: string;
  name: string;
@@ -63,6 +75,10 @@ export type Restaurant = {
  popularity_saves?: number;
  popularity_reviews?: number;
  popularity_score?: number;
+ occasion_override?: 'date' | 'solo' | 'none' | null;
+ date_votes?: number;
+ solo_votes?: number;
+ occasion_info?: OccasionInfo | null;
  dishes: Dish[];
  matchedDishes?: Dish[];
  hours: { day: number; open: number; close: number }[] | null;

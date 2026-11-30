@@ -26,7 +26,23 @@ export function isClientDateInNoelWindow(date = new Date()): boolean {
  }
 }
 
-export function getNoelMealGreeting(hour: number, kind: CategoryKind): { heading: string; accent: string } {
+export function getNoelMealGreeting(
+ hour: number,
+ kind: CategoryKind,
+ occasion?: 'date' | 'solo' | null,
+): { heading: string; accent: string } {
+ if (occasion === 'date') {
+  if (kind === 'drink') {
+   return { heading: 'Noel lãng mạn bên nhau,', accent: 'hẹn người thương quán nào đây?' };
+  }
+  return { heading: 'Mùa Giáng Sinh ấm áp,', accent: 'dẫn người thương ăn gì đây?' };
+ }
+ if (occasion === 'solo') {
+  if (kind === 'drink') {
+   return { heading: 'Góc nhỏ mùa Giáng Sinh,', accent: 'ngồi một mình chill quán nào?' };
+  }
+  return { heading: 'Noel thảnh thơi một mình,', accent: 'tự thưởng bữa ngon nào đây?' };
+ }
  if (kind === 'drink') {
   if (hour >= 5 && hour < 11) return { heading: 'Sáng Giáng Sinh se lạnh,', accent: 'nhâm nhi ly gì ấm tay?' };
   if (hour >= 11 && hour < 17) return { heading: 'Chiều mùa lễ hội,', accent: 'uống gì tươi tỉnh ngay?' };
@@ -281,6 +297,47 @@ export function HollyCornerSprig() {
    <circle cx="14" cy="14" r="3" fill="#e11d48" stroke="#fff" strokeWidth="0.9" />
    <circle cx="11.4" cy="16.8" r="2.4" fill="#dc2626" stroke="#fff" strokeWidth="0.8" />
    <circle cx="16.6" cy="16.8" r="2.4" fill="#dc2626" stroke="#fff" strokeWidth="0.8" />
+  </svg>
+ );
+}
+
+/**
+ * Crisp vector icons for Couple Date (intertwined twin hearts) & Solo Friendly (sleek headphones)
+ * — zero emoji font discrepancy across Windows 10, macOS, iOS, and Android.
+ */
+export function CoupleHeartIcon({ size = 14 }: { size?: number }) {
+ return (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+   <path
+    d="M16.6 5.2c1.9 0 3.4 1.6 3.4 3.6 0 2.7-2.6 4.9-5.8 7.5L13.5 17l-.7-.6C9.6 13.7 7 11.5 7 8.8c0-2 1.5-3.6 3.4-3.6 1.2 0 2.3.6 3.1 1.6.8-1 1.9-1.6 3.1-1.6Z"
+    fill="currentColor"
+    fillOpacity="0.26"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinejoin="round"
+   />
+   <path
+    d="M8.8 8.8c-1.1-.7-2.5-.5-3.4.5-1.1 1.3-.9 3.4.6 4.9L9.8 18l2.2-1.8"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+   />
+  </svg>
+ );
+}
+
+export function SoloHeadphoneIcon({ size = 14 }: { size?: number }) {
+ return (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+   <path
+    d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+   />
+   <rect x="3.5" y="13" width="3.8" height="6.2" rx="1.8" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" />
+   <rect x="16.7" y="13" width="3.8" height="6.2" rx="1.8" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" />
   </svg>
  );
 }

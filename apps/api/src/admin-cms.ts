@@ -53,6 +53,7 @@ const DATA_LICENSES = [
 ] as const;
 
 const POPULARITY_BADGES = ['top_fav', 'popular', 'good_rating', 'worth_try'] as const;
+const OCCASION_OVERRIDES = ['date', 'solo', 'none'] as const;
 
 const VERIFICATION_STATUSES = ['verified', 'unverified', 'pending_verification', 'rejected'] as const;
 
@@ -105,6 +106,7 @@ export const adminRestaurantFullSchema = z
    .nullable()
    .default(null),
   popularity_badge: z.enum(POPULARITY_BADGES).nullable().default(null),
+  occasion_override: z.enum(OCCASION_OVERRIDES).nullable().optional().default(null),
   popularity_saves: z.number().int().min(0).max(10_000_000).default(0),
   popularity_reviews: z.number().int().min(0).max(10_000_000).default(0),
   popularity_rating: z.number().min(0).max(10).nullable().default(null),
@@ -145,6 +147,7 @@ const TRACKED_RESTAURANT_FIELDS = [
  'price_max',
  'image_url',
  'popularity_badge',
+ 'occasion_override',
  'popularity_saves',
  'popularity_reviews',
  'popularity_rating',
@@ -179,6 +182,9 @@ const FULL_RESTAURANT_SELECT = `
  r.image_url,
  r.image_checked_at,
  r.popularity_badge,
+ r.occasion_override,
+ r.date_votes,
+ r.solo_votes,
  r.popularity_saves,
  r.popularity_reviews,
  r.popularity_rating,
@@ -938,6 +944,7 @@ export class AdminCmsService {
   // Normalize empty image_url / external_url / branch_of strings to null before Zod parse
   const pre = typeof rawBody === 'object' && rawBody !== null ? { ...(rawBody as Record<string, any>) } : {};
   if (pre.image_url === '') pre.image_url = null;
+  if (pre.occasion_override === '') pre.occasion_override = null;
   if (pre.external_url === '') pre.external_url = null;
   if (pre.import_record_id === '') pre.import_record_id = null;
   if (pre.branch_of === '') pre.branch_of = null;
@@ -984,16 +991,16 @@ export class AdminCmsService {
       id, name, address, city_slug, lat, lng, location_source, location_checked_at,
       primary_group, food_groups, classification_source, dishes, hours,
       price_min, price_max, image_url, image_checked_at,
-      popularity_badge, popularity_saves, popularity_reviews, popularity_rating, popularity_score,
+      popularity_badge, occasion_override, popularity_saves, popularity_reviews, popularity_rating, popularity_score,
       source, data_license, verification_status, active, demo, branch_of,
       foody_id, external_url, import_record_id, created_at, updated_at, deleted_at
      ) VALUES (
       $1, $2, $3, $4, $5, $6, $7, $8,
       $9, $10, $11, $12::jsonb, $13::jsonb,
       $14, $15, $16, $17,
-      $18, $19, $20, $21, $22,
-      $23, $24, $25, $26, $27, $28,
-      $29, $30, $31, now(), now(), $32
+      $18, $19, $20, $21, $22, $23,
+      $24, $25, $26, $27, $28, $29,
+      $30, $31, $32, now(), now(), $33
      )
      ON CONFLICT (id) DO UPDATE SET
       name = EXCLUDED.name,
@@ -1013,6 +1020,7 @@ export class AdminCmsService {
       image_url = EXCLUDED.image_url,
       image_checked_at = EXCLUDED.image_checked_at,
       popularity_badge = EXCLUDED.popularity_badge,
+      occasion_override = EXCLUDED.occasion_override,
       popularity_saves = EXCLUDED.popularity_saves,
       popularity_reviews = EXCLUDED.popularity_reviews,
       popularity_rating = EXCLUDED.popularity_rating,
@@ -1048,6 +1056,7 @@ export class AdminCmsService {
      b.image_url,
      nextImageCheckedAt,
      b.popularity_badge,
+     b.occasion_override ?? null,
      b.popularity_saves,
      b.popularity_reviews,
      b.popularity_rating,

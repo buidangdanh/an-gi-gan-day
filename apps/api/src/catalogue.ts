@@ -6,6 +6,7 @@ import { nearbySuggestionPage } from './nearby-suggestions';
 import { LruCache, escapeLike, quantizePoint } from './cache';
 import { hydrateMissingImages } from './foody-images';
 import { attachWeatherToItems } from './weather';
+import { COMMUNITY_CONFIRM_THRESHOLD, OccasionKind, occasionTierRank, occasionWhereSql } from './occasion';
 
 export const allFoodGroups = [...groups, ...extraGroups];
 
@@ -142,11 +143,19 @@ export async function fourSuggestions(
  excludedGroups: string[] = [],
  proBoost = false,
  city?: CitySlug,
+ occasion?: OccasionKind,
 ) {
  const rawMoodGroups = SUGGESTION_MOODS[mood];
  const excludedUserSet = new Set(excludedGroups);
  const moodGroups = rawMoodGroups ? rawMoodGroups.filter((g) => !excludedUserSet.has(g)) : null;
  const lic = licenseSql('r');
+ const occSql = occasion ? ` AND ${occasionWhereSql(occasion, 'r')}` : '';
+ const occOrderSql = occasion
+  ? `CASE WHEN r.occasion_override = '${occasion}' THEN 0 WHEN r.${occasion === 'date' ? 'date_votes' : 'solo_votes'} >= ${COMMUNITY_CONFIRM_THRESHOLD} THEN 1 ELSE 2 END ASC, `
+  : '';
+ const occNearOrderSql = occasion
+  ? `CASE WHEN occasion_override = '${occasion}' THEN 0 WHEN ${occasion === 'date' ? 'date_votes' : 'solo_votes'} >= ${COMMUNITY_CONFIRM_THRESHOLD} THEN 1 ELSE 2 END ASC, `
+  : '';
 
  if (rawMoodGroups && moodGroups && moodGroups.length === 0) {
   return { items: [], hasMore: false, page, mood };
@@ -166,13 +175,13 @@ export async function fourSuggestions(
               ST_Distance(r.location, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) AS distance
        FROM restaurants r
        WHERE r.active AND NOT r.demo AND r.location IS NOT NULL
-         AND r.primary_group = ANY($3::text[])${cityFilter}${lic}
+         AND r.primary_group = ANY($3::text[])${cityFilter}${occSql}${lic}
        ORDER BY r.location <-> ST_SetSRID(ST_MakePoint($1,$2),4326)::geography
        LIMIT 800
       )
       SELECT * FROM near_pool
       ORDER BY
-       CASE
+       ${occNearOrderSql}CASE
         WHEN distance <= 8000 AND (popularity_badge = 'top_fav' OR popularity_saves >= 40) THEN 0
         WHEN distance <= 8000 AND (popularity_badge = 'popular' OR popularity_saves >= 10) THEN 1
         WHEN distance <= 8000 AND (popularity_badge IS NOT NULL OR popularity_saves >= 1) THEN 2
@@ -205,8 +214,8 @@ export async function fourSuggestions(
    const res = await readPool.query(
     `SELECT r.*, r.review_count AS count, r.review_avg AS average
      FROM restaurants r
-     WHERE r.active AND NOT r.demo AND r.primary_group = ANY($1::text[])${cityFilter}${lic}
-     ORDER BY (r.popularity_badge = 'top_fav') DESC, r.popularity_saves DESC, r.popularity_score DESC, (r.image_url IS NOT NULL) DESC, r.name, r.id
+     WHERE r.active AND NOT r.demo AND r.primary_group = ANY($1::text[])${cityFilter}${occSql}${lic}
+     ORDER BY ${occOrderSql}(r.popularity_badge = 'top_fav') DESC, r.popularity_saves DESC, r.popularity_score DESC, (r.image_url IS NOT NULL) DESC, r.name, r.id
      LIMIT 5 OFFSET $2`,
     args,
    );
@@ -233,10 +242,11 @@ export async function fourSuggestions(
 
    const knn = await readPool.query(
     `SELECT r.id, r.primary_group, r.popularity_badge, r.popularity_saves, r.popularity_score,
+            r.occasion_override, r.date_votes, r.solo_votes,
             ST_Distance(r.location, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) AS real_distance
      FROM restaurants r
      WHERE r.active AND NOT r.demo AND r.location IS NOT NULL
-       AND r.primary_group NOT IN ('chưa phân nhóm','nhà hàng','quán ăn','đồ uống & tráng miệng')${groupFilter}${cityFilter}${lic}
+       AND r.primary_group NOT IN ('chưa phân nhóm','nhà hàng','quán ăn','đồ uống & tráng miệng')${groupFilter}${cityFilter}${occSql}${lic}
      ORDER BY r.location <-> ST_SetSRID(ST_MakePoint($1,$2),4326)::geography
      LIMIT $3`,
     knnParams,
@@ -248,16 +258,23 @@ export async function fourSuggestions(
     const score = Number(row.popularity_score || 0);
     const badge = row.popularity_badge as string | null;
     const boostBonus = proBoost ? score * 8 : Math.min(80, Math.log1p(saves) * 12);
+
+    if (occasion && d <= 15_000) {
+     const tier = occasionTierRank(row, occasion);
+     if (tier === 0) return Math.max(0, d - boostBonus); // Priority 1: Admin selected
+     if (tier === 1) return 20_000 + Math.max(0, d - boostBonus); // Priority 2: Community confirmed (>=3)
+    }
+    const autoBase = occasion ? 40_000 : 0;
     if (d <= 6000) {
-     if (badge === 'top_fav' || saves >= 40) return Math.max(0, d - boostBonus);
-     if (badge === 'popular' || saves >= 10) return 10_000 + Math.max(0, d - boostBonus);
-     if (badge !== null || saves >= 1) return 25_000 + d;
-     return 50_000 + d;
+     if (badge === 'top_fav' || saves >= 40) return autoBase + Math.max(0, d - boostBonus);
+     if (badge === 'popular' || saves >= 10) return autoBase + 10_000 + Math.max(0, d - boostBonus);
+     if (badge !== null || saves >= 1) return autoBase + 25_000 + d;
+     return autoBase + 50_000 + d;
     }
     if (d <= 20_000 && (badge === 'top_fav' || badge === 'popular' || saves >= 10)) {
-     return 70_000 + d;
+     return autoBase + 70_000 + d;
     }
-    return 100_000 + d;
+    return autoBase + 100_000 + d;
    };
 
    const candidates = knn.rows.map((row) => ({
@@ -280,13 +297,15 @@ export async function fourSuggestions(
      const latArgs: any[] = [point.lng, point.lat, targetGroups, perGroupLimit];
      const latCityFilter = city ? (() => { latArgs.push(city); return ` AND r.city_slug = $${latArgs.length}`; })() : '';
      const lateral = await readPool.query(
-      `SELECT sub.id, sub.primary_group, sub.popularity_badge, sub.popularity_saves, sub.popularity_score, sub.real_distance
+      `SELECT sub.id, sub.primary_group, sub.popularity_badge, sub.popularity_saves, sub.popularity_score,
+              sub.occasion_override, sub.date_votes, sub.solo_votes, sub.real_distance
        FROM unnest($3::text[]) AS g(grp)
        CROSS JOIN LATERAL (
         SELECT r.id, r.primary_group, r.popularity_badge, r.popularity_saves, r.popularity_score,
+               r.occasion_override, r.date_votes, r.solo_votes,
                ST_Distance(r.location, ST_SetSRID(ST_MakePoint($1,$2),4326)::geography) AS real_distance
         FROM restaurants r
-        WHERE r.active AND NOT r.demo AND r.location IS NOT NULL AND r.primary_group = g.grp${latCityFilter}${lic}
+        WHERE r.active AND NOT r.demo AND r.location IS NOT NULL AND r.primary_group = g.grp${latCityFilter}${occSql}${lic}
         ORDER BY r.location <-> ST_SetSRID(ST_MakePoint($1,$2),4326)::geography
         LIMIT $4
        ) sub`,
@@ -321,6 +340,31 @@ export async function fourSuggestions(
     page,
     mood,
     reference: origin,
+   };
+  }
+
+  if (occasion) {
+   const allExcluded = [...EXCLUDED_FROM_FOOD_ALL, ...excludedGroups];
+   const ngArgs: any[] = [page * 4];
+   const grpClause = moodGroups
+    ? (() => { ngArgs.push([...moodGroups]); return ` AND r.primary_group = ANY($${ngArgs.length}::text[])`; })()
+    : (() => { ngArgs.push(allExcluded); return ` AND NOT (r.primary_group = ANY($${ngArgs.length}::text[]))`; })();
+   const cClause = city ? (() => { ngArgs.push(city); return ` AND r.city_slug = $${ngArgs.length}`; })() : '';
+   const res = await readPool.query(
+    `SELECT r.*, r.review_count AS count, r.review_avg AS average
+     FROM restaurants r
+     WHERE r.active AND NOT r.demo${grpClause}${cClause}${occSql}${lic}
+     ORDER BY ${occOrderSql}(r.popularity_badge = 'top_fav') DESC, r.popularity_saves DESC, r.popularity_score DESC, (r.image_url IS NOT NULL) DESC, r.name, r.id
+     LIMIT 5 OFFSET $1`,
+    ngArgs,
+   );
+   const slice = res.rows.slice(0, 4);
+   await hydrateMissingImages(slice);
+   return {
+    items: slice.map((r) => ({ ...publicRestaurant(r), open: isOpen(r.hours), distance: null })),
+    hasMore: res.rows.length > 4,
+    page,
+    mood,
    };
   }
 
@@ -388,9 +432,11 @@ export async function fourSuggestions(
  if (!isCacheEnabled()) return compute();
  const cell = origin ? quantizePoint(origin.lat, origin.lng).cell : 'nogps';
  const exKey = excludedGroups.length ? [...excludedGroups].sort().join(',') : '';
- const cacheKey = `sug:${strictLicenseMode() ? 's' : 'a'}:${city || 'all'}:${mood}:${proBoost ? 'p' : 'n'}:${exKey}:${cell}:${page}`;
+ const cacheKey = `sug:${strictLicenseMode() ? 's' : 'a'}:${city || 'all'}:${mood}:${occasion || ''}:${proBoost ? 'p' : 'n'}:${exKey}:${cell}:${page}`;
  return suggestionCache.getOrCompute(cacheKey, 30_000, compute);
 }
+
+const OCCASION_ENUM = z.enum(['date', 'solo']);
 
 export async function directoryPage(raw: Record<string, unknown>, publicRestaurant: (r: any) => any) {
  if (raw.suggestions === 'true') {
@@ -398,6 +444,7 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
    .object({
     page: z.coerce.number().int().min(0).max(500).default(0),
     mood: MOOD_ENUM.default('all'),
+    occasion: OCCASION_ENUM.optional(),
     city: CITY_SLUG_ENUM.optional(),
     excludeGroups: z.string().max(600).default(''),
     proBoost: z.enum(['true', 'false']).default('false'),
@@ -423,6 +470,7 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
    excludedGroups,
    f.proBoost === 'true',
    f.city,
+   f.occasion,
   );
   return { ...base, items: await attachWeatherToItems(base.items) };
  }
@@ -433,6 +481,7 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
    lng: coordinate.shape.lng.optional(),
    city: CITY_SLUG_ENUM.optional(),
    mood: MOOD_ENUM.optional(),
+   occasion: OCCASION_ENUM.optional(),
    excludeGroups: z.string().max(600).default(''),
    q: z.string().max(120).default(''),
    group: z.string().max(80).optional(),
@@ -462,6 +511,9 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
   if (f.mood && SUGGESTION_MOODS[f.mood]) {
    where.push(`r.primary_group = ANY(${bindCount([...SUGGESTION_MOODS[f.mood]!])}::text[])`);
   }
+  if (f.occasion) {
+   where.push(occasionWhereSql(f.occasion, 'r'));
+  }
   if (excludedGroups.length) {
    where.push(`NOT (r.primary_group = ANY(${bindCount(excludedGroups)}::text[]))`);
   }
@@ -484,9 +536,13 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
   const relevance = terms.length
    ? `CASE WHEN r.name_norm LIKE ${bindRow('%' + escapeLike(terms.join(' ')) + '%')} ESCAPE '\\' THEN 0 ELSE 1 END,`
    : '';
+  const occPrioritySql = f.occasion
+   ? `CASE WHEN r.occasion_override = '${f.occasion}' THEN 0 WHEN r.${f.occasion === 'date' ? 'date_votes' : 'solo_votes'} >= ${COMMUNITY_CONFIRM_THRESHOLD} THEN 1 ELSE 2 END ASC,`
+   : '';
 
   const geoOrder = f.lat !== undefined
-   ? `CASE
+   ? `${occPrioritySql}
+      CASE
        WHEN r.location IS NULL THEN 5
        WHEN ST_DWithin(r.location, ST_SetSRID(ST_MakePoint(${lng}::float8,${lat}::float8),4326)::geography, 10000)
             AND (r.popularity_badge IN ('top_fav', 'popular') OR r.popularity_saves >= 10) THEN 0
@@ -500,7 +556,8 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
       ${relevance}
       r.popularity_saves DESC,
       r.popularity_score DESC,`
-   : `${relevance}
+   : `${occPrioritySql}
+      ${relevance}
       (r.popularity_badge = 'top_fav') DESC,
       r.popularity_saves DESC,
       r.popularity_score DESC,
@@ -552,7 +609,7 @@ export async function directoryPage(raw: Record<string, unknown>, publicRestaura
  }
  const cell = f.lat !== undefined ? quantizePoint(f.lat, f.lng!).cell : 'nogps';
  const exKey = excludedGroups.length ? [...excludedGroups].sort().join(',') : '';
- const cacheKey = `dir:${strictLicenseMode() ? 's' : 'a'}:${f.city || 'all'}:${f.mood || ''}:${exKey}:${cell}:${f.group || ''}:${normalize(f.q)}:${f.limit}:${f.offset}`;
+ const cacheKey = `dir:${strictLicenseMode() ? 's' : 'a'}:${f.city || 'all'}:${f.mood || ''}:${f.occasion || ''}:${exKey}:${cell}:${f.group || ''}:${normalize(f.q)}:${f.limit}:${f.offset}`;
  const cached = await searchCache.getOrCompute(cacheKey, 20_000, compute);
  return { ...cached, items: await attachWeatherToItems(cached.items) };
 }

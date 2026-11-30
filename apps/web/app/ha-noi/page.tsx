@@ -10,6 +10,8 @@ import {
  DRINK_MOOD_OPTIONS,
  FOOD_MOOD_OPTIONS,
  groups as ALL_STATIC_GROUPS,
+ OccasionInfo,
+ OccasionKind,
  POPULAR_SEARCH_GROUPS,
  Restaurant,
  SuggestionMood,
@@ -21,6 +23,7 @@ import { siteName, contactEmail, copyrightText } from '../brand';
 import { withMapTab } from '../map-tab';
 import {
  ChristmasTreeIcon,
+ CoupleHeartIcon,
  DrinkCupIcon,
  FoodBowlIcon,
  getNoelMealGreeting,
@@ -28,6 +31,7 @@ import {
  SantaHatButtonIcon,
  SeasonalThemeState,
  SnowfallBackdrop,
+ SoloHeadphoneIcon,
 } from '../seasonal-noel';
 
 type CatalogueResponse = {
@@ -84,8 +88,10 @@ function buildSuggestionsUrl(
  ref: OriginState | null,
  excludedGroups: string[],
  proBoost: boolean,
+ occasion: OccasionKind | null,
 ) {
  const params = new URLSearchParams({ suggestions: 'true', page: String(page), mood });
+ if (occasion) params.set('occasion', occasion);
  if (excludedGroups.length) params.set('excludeGroups', excludedGroups.join(','));
  if (proBoost) params.set('proBoost', 'true');
  if (ref) {
@@ -103,6 +109,7 @@ function buildSearchUrl(
  mood: SuggestionMood,
  ref: OriginState | null,
  excludedGroups: string[],
+ occasion: OccasionKind | null,
 ) {
  const params = new URLSearchParams({
   limit: String(SEARCH_PAGE_SIZE),
@@ -112,6 +119,7 @@ function buildSearchUrl(
  if (group) params.set('group', group);
  // Only constrain mood in search when user hasn't typed a free-text query and hasn't chosen a specific dish
  if (!qText && !group && mood !== 'all') params.set('mood', mood);
+ if (occasion) params.set('occasion', occasion);
  if (excludedGroups.length) params.set('excludeGroups', excludedGroups.join(','));
  if (ref) {
   const q = quantizeForQuery(ref.lat, ref.lng);
@@ -124,6 +132,7 @@ function buildSearchUrl(
 export default function UnifiedDiscovery() {
  const [kind, setKind] = useState<CategoryKind>('food');
  const [mood, setMood] = useState<SuggestionMood>('all');
+ const [occasion, setOccasion] = useState<OccasionKind | null>(null);
  const [query, setQuery] = useState('');
  const [debouncedQuery, setDebouncedQuery] = useState('');
  const [selectedGroup, setSelectedGroup] = useState('');
@@ -185,7 +194,11 @@ export default function UnifiedDiscovery() {
   setLocalSaved(loadSavedPlaces());
   api<SeasonalThemeState>('/theme')
    .then((th) => {
-    if (th?.activeTheme) setIsNoel(th.activeTheme === 'noel');
+    if (th?.activeTheme) {
+     const nextNoel = th.activeTheme === 'noel';
+     setIsNoel(nextNoel);
+     if (!nextNoel) setOccasion(null);
+    }
    })
    .catch(() => {});
   try {
@@ -275,6 +288,21 @@ export default function UnifiedDiscovery() {
      _guestBoosted: false,
     } as Restaurant;
    };
+   setData((prev) => (prev ? { ...prev, items: prev.items.map(patchItem) } : prev));
+   setActiveCard((prev) => (prev && prev.restaurant.id === id ? { ...prev, restaurant: patchItem(prev.restaurant) } : prev));
+   setCompareItems((prev) => prev.map((x) => (x.restaurant.id === id ? { ...x, restaurant: patchItem(x.restaurant) } : x)));
+   for (const [k, v] of prefetchCache.current.entries()) {
+    if (v.items.some((it) => it.id === id)) {
+     prefetchCache.current.set(k, { ...v, items: v.items.map(patchItem) });
+    }
+   }
+  },
+  [],
+ );
+
+ const patchRestaurantOccasion = useCallback(
+  (id: string, patch: { date_votes: number; solo_votes: number; occasion_info: OccasionInfo | null }) => {
+   const patchItem = (raw: Restaurant): Restaurant => (raw.id === id ? { ...raw, ...patch } : raw);
    setData((prev) => (prev ? { ...prev, items: prev.items.map(patchItem) } : prev));
    setActiveCard((prev) => (prev && prev.restaurant.id === id ? { ...prev, restaurant: patchItem(prev.restaurant) } : prev));
    setCompareItems((prev) => prev.map((x) => (x.restaurant.id === id ? { ...x, restaurant: patchItem(x.restaurant) } : x)));
@@ -424,9 +452,10 @@ export default function UnifiedDiscovery() {
  useEffect(() => {
   if (!gpsResolved) return;
   const seq = ++requestSeq.current;
+  const activeOcc = isNoel ? occasion : null;
   const url = isSearchMode
-   ? buildSearchUrl(page, debouncedQuery, selectedGroup, mood, origin, activeExcluded)
-   : buildSuggestionsUrl(page, mood, origin, activeExcluded, activeProBoost);
+   ? buildSearchUrl(page, debouncedQuery, selectedGroup, mood, origin, activeExcluded, activeOcc)
+   : buildSuggestionsUrl(page, mood, origin, activeExcluded, activeProBoost, activeOcc);
 
   setPickedIdx(null);
   setHighlightIdx(null);
@@ -459,8 +488,8 @@ export default function UnifiedDiscovery() {
 
     if (result.hasMore) {
      const nextUrl = isSearchMode
-      ? buildSearchUrl(page + 1, debouncedQuery, selectedGroup, mood, origin, activeExcluded)
-      : buildSuggestionsUrl(page + 1, mood, origin, activeExcluded, activeProBoost);
+      ? buildSearchUrl(page + 1, debouncedQuery, selectedGroup, mood, origin, activeExcluded, activeOcc)
+      : buildSuggestionsUrl(page + 1, mood, origin, activeExcluded, activeProBoost, activeOcc);
      if (!prefetchCache.current.has(nextUrl)) {
       api<CatalogueResponse>(nextUrl)
        .then((nextResult) => {
@@ -481,7 +510,7 @@ export default function UnifiedDiscovery() {
   return () => {
    requestSeq.current++;
   };
- }, [gpsResolved, isSearchMode, page, mood, debouncedQuery, selectedGroup, origin, activeExcluded, activeProBoost, retry]);
+ }, [gpsResolved, isSearchMode, page, mood, occasion, isNoel, debouncedQuery, selectedGroup, origin, activeExcluded, activeProBoost, retry]);
 
  // Compute exact live distance from device GPS and enforce strict nearest-to-farthest order
  const displayedCards = useMemo(() => {
@@ -502,15 +531,21 @@ export default function UnifiedDiscovery() {
    return [...withDist].sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   }
 
-  // Search mode: preserve beloved-first priority bands, strictly nearest-to-farthest inside each band
+  // Search mode: preserve curated occasion tier + beloved-first priority bands, strictly nearest-to-farthest inside each band
   return [...withDist].sort((a, b) => {
+   if (isNoel && occasion) {
+    const tierRank = (r: Restaurant) =>
+     r.occasion_override === occasion ? 0 : r.occasion_info?.tier === 'community' ? 1 : 2;
+    const occDiff = tierRank(a.restaurant) - tierRank(b.restaurant);
+    if (occDiff !== 0) return occDiff;
+   }
    const bandDiff = popularityBand(a.restaurant, a.distance) - popularityBand(b.restaurant, b.distance);
    if (bandDiff !== 0) return bandDiff;
    const distDiff = (a.distance ?? Infinity) - (b.distance ?? Infinity);
    if (distDiff !== 0) return distDiff;
    return (b.restaurant.popularity_saves ?? 0) - (a.restaurant.popularity_saves ?? 0);
   });
- }, [data?.items, exactGps, origin, isSearchMode]);
+ }, [data?.items, exactGps, origin, isSearchMode, isNoel, occasion]);
 
  const nextFour = useCallback(() => {
   if (loading || busy || picking) return;
@@ -539,6 +574,13 @@ export default function UnifiedDiscovery() {
   setQuery('');
   setDebouncedQuery('');
   setSelectedGroup('');
+  setOccasion(null);
+  setPage(0);
+  setPickedIdx(null);
+ }
+
+ function toggleOccasion(next: OccasionKind) {
+  setOccasion((prev) => (prev === next ? null : next));
   setPage(0);
   setPickedIdx(null);
  }
@@ -616,7 +658,7 @@ export default function UnifiedDiscovery() {
   searchInputRef.current?.blur();
  }
 
- const greeting = isNoel ? getNoelMealGreeting(hour, kind) : getMealGreeting(hour, kind);
+ const greeting = isNoel ? getNoelMealGreeting(hour, kind, occasion) : getMealGreeting(hour, kind);
  const moodList = kind === 'drink' ? DRINK_MOOD_OPTIONS : FOOD_MOOD_OPTIONS;
  const quickChips = (kind === 'drink' ? DRINK_QUICK_CHIPS : FOOD_QUICK_CHIPS).slice(0, 3);
 
@@ -723,6 +765,47 @@ export default function UnifiedDiscovery() {
       )}
      </div>
     </form>
+
+    {isNoel && (
+     <div className="noel-occasion-bar" role="group" aria-label="Lọc quán phù hợp hẹn hò hoặc đi một mình mùa Noel">
+      <span className="noel-occasion-label">
+       <ChristmasTreeIcon size={14} />
+       <span>Dịp Noel:</span>
+      </span>
+      <button
+       type="button"
+       aria-pressed={occasion === null}
+       className={`noel-occasion-chip is-all${occasion === null ? ' is-active' : ''}`}
+       onClick={() => {
+        if (occasion !== null) {
+         setOccasion(null);
+         setPage(0);
+         setPickedIdx(null);
+        }
+       }}
+      >
+       <span>Tất cả</span>
+      </button>
+      <button
+       type="button"
+       aria-pressed={occasion === 'date'}
+       className={`noel-occasion-chip is-date${occasion === 'date' ? ' is-active' : ''}`}
+       onClick={() => toggleOccasion('date')}
+      >
+       <CoupleHeartIcon size={14} />
+       <span>Hẹn hò</span>
+      </button>
+      <button
+       type="button"
+       aria-pressed={occasion === 'solo'}
+       className={`noel-occasion-chip is-solo${occasion === 'solo' ? ' is-active' : ''}`}
+       onClick={() => toggleOccasion('solo')}
+      >
+       <SoloHeadphoneIcon size={14} />
+       <span>Một mình</span>
+      </button>
+     </div>
+    )}
 
     {/* Mood Tabs (4-card modes) */}
     <div className="mood-strip" role="tablist" aria-label={kind === 'drink' ? 'Nhóm đồ uống' : 'Nhóm món ăn'}>
@@ -938,6 +1021,8 @@ export default function UnifiedDiscovery() {
     onToggleCompare={(rest) => toggleCompare(rest, activeCard?.distance ?? null)}
     onOpenProPlans={() => setOpenHubTab('plans')}
     onRefreshHub={refreshHub}
+    noel={isNoel}
+    onOccasionVoted={patchRestaurantOccasion}
    />
 
    {compareOpen && (

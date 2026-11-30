@@ -10,6 +10,7 @@ import { LruCache, MemoryRateLimiter, escapeLike } from './cache';
 import { hashPassword, verifyPassword } from './password';
 import { AccountAuthManager } from './account-auth-service';
 import { AdminCmsService } from './admin-cms';
+import { computeOccasionInfo, OccasionKind } from './occasion';
 
 const fail = (message: string, status = 400): never => { throw new HttpException(message, status); };
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -599,6 +600,7 @@ export class FoodService {
   const safeSource = typeof r.source === 'string' && /foody/i.test(r.source)
    ? 'Danh mục địa điểm tổng hợp · chưa xác minh thực đơn & hoạt động'
    : r.source;
+  const occasionInfo = computeOccasionInfo(row);
   return {
    ...r,
    image_url: r.image_url ?? null,
@@ -606,6 +608,10 @@ export class FoodService {
    popularity_saves: Number(r.popularity_saves || 0),
    popularity_reviews: Number(r.popularity_reviews || 0),
    popularity_score: Math.round(Number(r.popularity_score || 0) * 10) / 10,
+   occasion_override: r.occasion_override ?? null,
+   date_votes: Number(r.date_votes || 0),
+   solo_votes: Number(r.solo_votes || 0),
+   occasion_info: occasionInfo,
    source: safeSource,
    count: row.count ?? review_count ?? 0,
    average: row.average ?? review_avg ?? null,
@@ -759,6 +765,77 @@ export class FoodService {
   });
   invalidateCatalogueCache();
   return { ok: true, popularity_saves: popularitySaves };
+ }
+
+ async voteOccasion(req: Request, s: Session, id: string, rawBody: unknown) {
+  uuid.parse(id);
+  const b = z
+   .object({ occasion: z.enum(['date', 'solo']).nullable() })
+   .strict()
+   .parse(rawBody);
+  await this.rate('occ-vote:' + hash(clientIp(req)), 30, 60);
+  const voterKey = s.account_id ? 'acc:' + s.account_id : 'ses:' + s.id;
+
+  const out = await transaction(async (c) => {
+   const restRes = await c.query('SELECT * FROM restaurants WHERE id = $1 AND active FOR UPDATE', [id]);
+   if (!restRes.rows[0]) fail('Không tìm thấy quán.', 404);
+
+   const prevRes = await c.query(
+    'SELECT occasion FROM restaurant_occasion_votes WHERE voter_key = $1 AND restaurant_id = $2 FOR UPDATE',
+    [voterKey, id],
+   );
+   const prevOcc = (prevRes.rows[0]?.occasion as OccasionKind | undefined) ?? null;
+
+   let myVote: OccasionKind | null;
+   if (b.occasion === null || prevOcc === b.occasion) {
+    if (prevOcc) {
+     await c.query('DELETE FROM restaurant_occasion_votes WHERE voter_key = $1 AND restaurant_id = $2', [voterKey, id]);
+     await c.query(
+      prevOcc === 'date'
+       ? 'UPDATE restaurants SET date_votes = GREATEST(0, date_votes - 1) WHERE id = $1'
+       : 'UPDATE restaurants SET solo_votes = GREATEST(0, solo_votes - 1) WHERE id = $1',
+      [id],
+     );
+    }
+    myVote = null;
+   } else {
+    await c.query(
+     `INSERT INTO restaurant_occasion_votes(voter_key, restaurant_id, occasion, session_id, account_id, created_at, updated_at)
+      VALUES($1, $2, $3, $4, $5, now(), now())
+      ON CONFLICT (voter_key, restaurant_id) DO UPDATE
+      SET occasion = EXCLUDED.occasion, session_id = EXCLUDED.session_id, account_id = EXCLUDED.account_id, updated_at = now()`,
+     [voterKey, id, b.occasion, s.id, s.account_id],
+    );
+    if (prevOcc === 'date' && b.occasion === 'solo') {
+     await c.query(
+      'UPDATE restaurants SET date_votes = GREATEST(0, date_votes - 1), solo_votes = solo_votes + 1 WHERE id = $1',
+      [id],
+     );
+    } else if (prevOcc === 'solo' && b.occasion === 'date') {
+     await c.query(
+      'UPDATE restaurants SET solo_votes = GREATEST(0, solo_votes - 1), date_votes = date_votes + 1 WHERE id = $1',
+      [id],
+     );
+    } else if (b.occasion === 'date') {
+     await c.query('UPDATE restaurants SET date_votes = date_votes + 1 WHERE id = $1', [id]);
+    } else {
+     await c.query('UPDATE restaurants SET solo_votes = solo_votes + 1 WHERE id = $1', [id]);
+    }
+    myVote = b.occasion;
+   }
+
+   const updatedRow = (await c.query('SELECT * FROM restaurants WHERE id = $1', [id])).rows[0];
+   return { myVote, updatedRow };
+  });
+
+  invalidateCatalogueCache();
+  return {
+   ok: true,
+   myVote: out.myVote,
+   date_votes: Number(out.updatedRow.date_votes || 0),
+   solo_votes: Number(out.updatedRow.solo_votes || 0),
+   occasion_info: computeOccasionInfo(out.updatedRow),
+  };
  }
 
  async saveFilter(s: Session, body: unknown) {

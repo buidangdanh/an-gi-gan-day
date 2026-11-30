@@ -796,6 +796,9 @@
 .food-card-body {
  padding: 12px 16px 10px;
  flex: 1;
+ min-width: 0;
+ width: 100%;
+ overflow: hidden;
  display: flex;
  flex-direction: column;
  cursor: pointer;
@@ -3297,5 +3300,315 @@
  }
  .noel-snow-toggle {
   padding: 8px 10px;
+ }
+}
+
+/* ==========================================================================
+   8. Noel Occasion Suitability: Couple Date & Solo Friendly (100% Responsive)
+   ========================================================================== */
+
+.noel-occasion-bar {
+ display: flex;
+ align-items: center;
+ gap: 7px;
+ flex-wrap: nowrap;
+ overflow-x: auto;
+ scrollbar-width: none;
+ -webkit-overflow-scrolling: touch;
+ max-width: 100%;
+ padding: 6px 10px;
+ border-radius: 14px;
+ background: linear-gradient(90deg, rgba(255, 241, 242, 0.85) 0%, rgba(240, 249, 255, 0.92) 100%);
+ border: 1px solid #fecdd3;
+}
+
+.noel-occasion-bar::-webkit-scrollbar {
+ display: none;
+}
+
+.noel-occasion-label {
+ display: inline-flex;
+ align-items: center;
+ gap: 5px;
+ font-size: 12px;
+ font-weight: 800;
+ color: #9f1239;
+ white-space: nowrap;
+ flex-shrink: 0;
+ margin-right: 2px;
+}
+
+.noel-occasion-chip {
+ flex: 0 0 auto;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 5px;
+ min-height: 33px;
+ padding: 5px 12px;
+ border-radius: 999px;
+ font-size: 12.5px;
+ font-weight: 700;
+ line-height: 1.15;
+ white-space: nowrap;
+ background: #ffffff;
+ border: 1px solid #e2e8f0;
+ color: #334155;
+ transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.noel-occasion-chip.is-all.is-active {
+ background: #0f172a;
+ border-color: #0f172a;
+ color: #ffffff;
+}
+
+.noel-occasion-chip.is-date:hover {
+ border-color: #fda4af;
+ background: #fff1f2;
+ color: #be123c;
+}
+
+.noel-occasion-chip.is-solo:hover {
+ border-color: #93c5fd;
+ background: #eff6ff;
+ color: #1d4ed8;
+}
+
+.noel-occasion-chip.is-date.is-active {
+ background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+ border-color: transparent;
+ color: #ffffff;
+ box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+}
+
+.noel-occasion-chip.is-solo.is-active {
+ background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+ border-color: transparent;
+ color: #ffffff;
+ box-shadow: 0 4px 12px rgba(29, 78, 216, 0.26);
+}
+
+/* Badge + 1-line grounded reason pinned cleanly at bottom of .food-card-body */
+.card-occasion-row {
+ margin-top: auto;
+ padding-top: 7px;
+ width: 100%;
+ max-width: 100%;
+ min-width: 0;
+ overflow: hidden;
+ display: flex;
+ align-items: center;
+ gap: 7px;
+}
+
+.card-occasion-badge {
+ display: inline-flex;
+ align-items: center;
+ gap: 4px;
+ padding: 3px 8px;
+ border-radius: 999px;
+ font-size: 11px;
+ font-weight: 800;
+ line-height: 1.2;
+ white-space: nowrap;
+ flex-shrink: 0;
+ max-width: 100%;
+}
+
+.card-occasion-row.is-date .card-occasion-badge {
+ background: #fff1f2;
+ border: 1px solid #fecdd3;
+ color: #be123c;
+}
+
+.card-occasion-row.is-date.is-tier-admin .card-occasion-badge,
+.card-occasion-row.is-date.is-tier-community .card-occasion-badge {
+ background: linear-gradient(135deg, #ffe4e6, #fecdd3);
+ border-color: #fb7185;
+ color: #9f1239;
+}
+
+.card-occasion-row.is-solo .card-occasion-badge {
+ background: #eff6ff;
+ border: 1px solid #bfdbfe;
+ color: #1d4ed8;
+}
+
+.card-occasion-row.is-solo.is-tier-admin .card-occasion-badge,
+.card-occasion-row.is-solo.is-tier-community .card-occasion-badge {
+ background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+ border-color: #60a5fa;
+ color: #1e40af;
+}
+
+.card-occasion-reason {
+ flex: 1 1 0%;
+ min-width: 0;
+ font-size: 11px;
+ line-height: 1.25;
+ color: #64748b;
+ white-space: nowrap;
+ overflow: hidden;
+ text-overflow: ellipsis;
+}
+
+/* Detail & Community Confirmation Box in CardActionSheet */
+.sheet-occasion-box {
+ margin: 14px 16px 2px;
+ padding: 12px 14px;
+ border-radius: 14px;
+ background: #f8fafc;
+ border: 1px solid #dce8f5;
+ display: flex;
+ flex-direction: column;
+ gap: 10px;
+}
+
+.sheet-occasion-box.is-date {
+ background: linear-gradient(180deg, #fff1f2 0%, #fff8f9 100%);
+ border-color: #fecdd3;
+}
+
+.sheet-occasion-box.is-solo {
+ background: linear-gradient(180deg, #eff6ff 0%, #f8fbff 100%);
+ border-color: #bfdbfe;
+}
+
+.sheet-occasion-title {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ font-size: 13px;
+ font-weight: 800;
+ color: #0f172a;
+ margin-bottom: 4px;
+ line-height: 1.3;
+}
+
+.sheet-occasion-box.is-date .sheet-occasion-title {
+ color: #9f1239;
+}
+
+.sheet-occasion-box.is-solo .sheet-occasion-title {
+ color: #1e40af;
+}
+
+.sheet-occasion-reason {
+ margin: 0;
+ font-size: 12px;
+ line-height: 1.45;
+ color: #334155;
+}
+
+.sheet-occasion-vote-row {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: 8px;
+ align-items: stretch;
+}
+
+.occasion-vote-btn {
+ height: 100%;
+ min-width: 0;
+ min-height: 38px;
+ padding: 8px 10px;
+ border-radius: 10px;
+ font-size: 12px;
+ font-weight: 700;
+ line-height: 1.2;
+ white-space: nowrap;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ gap: 5px;
+ background: #ffffff;
+ border: 1.5px solid #cbd5e1;
+ color: #1e293b;
+ transition: all 0.14s ease;
+}
+
+.occasion-vote-btn.is-date:hover:not(:disabled) {
+ border-color: #fb7185;
+ background: #fff1f2;
+ color: #be123c;
+}
+
+.occasion-vote-btn.is-solo:hover:not(:disabled) {
+ border-color: #60a5fa;
+ background: #eff6ff;
+ color: #1d4ed8;
+}
+
+.occasion-vote-btn.is-date.is-voted {
+ background: linear-gradient(135deg, #e11d48, #be123c);
+ border-color: transparent;
+ color: #ffffff;
+ box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+}
+
+.occasion-vote-btn.is-solo.is-voted {
+ background: linear-gradient(135deg, #0284c7, #1d4ed8);
+ border-color: transparent;
+ color: #ffffff;
+ box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+}
+
+.sheet-occasion-foot {
+ font-size: 11px;
+ color: #64748b;
+ line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+ .noel-occasion-bar {
+  gap: 5px;
+  padding: 5px 8px;
+ }
+ .noel-occasion-label {
+  font-size: 11px;
+  gap: 4px;
+ }
+ .noel-occasion-chip {
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  gap: 4px;
+ }
+ .card-occasion-row {
+  padding-top: 5px;
+  gap: 0;
+ }
+ .card-occasion-badge {
+  font-size: 10px;
+  padding: 2.5px 7px;
+ }
+ .card-occasion-reason {
+  display: none;
+ }
+ .sheet-occasion-box {
+  margin: 12px 12px 0;
+  padding: 11px 12px;
+ }
+ .occasion-vote-btn {
+  font-size: 11.5px;
+  padding: 8px 8px;
+ }
+ .noel-card-holly {
+  display: none;
+ }
+ .sheet-unlock-link {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 11px;
+ }
+}
+
+@media (max-width: 360px) {
+ .noel-occasion-label {
+  display: none;
+ }
+ .sheet-occasion-vote-row {
+  grid-template-columns: 1fr;
  }
 }

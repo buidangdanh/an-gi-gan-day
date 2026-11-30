@@ -1,9 +1,35 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { api, PopularityBadgeKind, Restaurant, UserCollection } from './api';
+import { api, OccasionInfo, OccasionKind, PopularityBadgeKind, Restaurant, UserCollection } from './api';
 import { BrandLogo } from './brand-logo';
-import { ChristmasTreeIcon, HollyCornerSprig } from './seasonal-noel';
+import { ChristmasTreeIcon, CoupleHeartIcon, HollyCornerSprig, SoloHeadphoneIcon } from './seasonal-noel';
+
+const OCCASION_VOTE_STORAGE_KEY = 'tqn_occasion_votes_v1';
+
+function loadMyOccasionVote(restaurantId: string): OccasionKind | null {
+ if (typeof window === 'undefined') return null;
+ try {
+  const raw = window.localStorage.getItem(OCCASION_VOTE_STORAGE_KEY);
+  if (!raw) return null;
+  const map = JSON.parse(raw) as Record<string, string>;
+  const v = map?.[restaurantId];
+  return v === 'date' || v === 'solo' ? v : null;
+ } catch {
+  return null;
+ }
+}
+
+function saveMyOccasionVote(restaurantId: string, vote: OccasionKind | null) {
+ if (typeof window === 'undefined') return;
+ try {
+  const raw = window.localStorage.getItem(OCCASION_VOTE_STORAGE_KEY);
+  const map: Record<string, string> = raw ? JSON.parse(raw) : {};
+  if (vote) map[restaurantId] = vote;
+  else delete map[restaurantId];
+  window.localStorage.setItem(OCCASION_VOTE_STORAGE_KEY, JSON.stringify(map));
+ } catch {}
+}
 
 export function getPopularityInfo(
  badge?: PopularityBadgeKind | null,
@@ -142,6 +168,7 @@ export function SuggestionCard({
  const showImage = Boolean(r.image_url && !imgFailed);
  const w = r.weather;
  const pop = getPopularityInfo(r.popularity_badge, r.popularity_saves);
+ const occ = r.occasion_info ?? null;
 
  const openActions = () => {
   if (onSelectCard) onSelectCard(r, distance);
@@ -236,6 +263,15 @@ export function SuggestionCard({
     <h3 className="food-card-place">{r.name}</h3>
     <p className="food-card-address">{r.address}</p>
     {note && <p className="food-card-my-note">📝 “{note}”</p>}
+    {noel && occ && (
+     <div className={`card-occasion-row is-${occ.kind} is-tier-${occ.tier}`} title={occ.reason}>
+      <span className="card-occasion-badge">
+       {occ.kind === 'date' ? <CoupleHeartIcon size={12} /> : <SoloHeadphoneIcon size={12} />}
+       <span>{occ.badgeLabel}</span>
+      </span>
+      <span className="card-occasion-reason">{occ.reason}</span>
+     </div>
+    )}
    </div>
 
    <div className="food-card-footer">
@@ -276,6 +312,11 @@ type SheetProps = {
  onToggleCompare?: (restaurant: Restaurant) => void;
  onOpenProPlans?: () => void;
  onRefreshHub?: () => Promise<any>;
+ noel?: boolean;
+ onOccasionVoted?: (
+  id: string,
+  patch: { date_votes: number; solo_votes: number; occasion_info: OccasionInfo | null },
+ ) => void;
 };
 
 export function CardActionSheet({
@@ -293,18 +334,25 @@ export function CardActionSheet({
  onToggleCompare,
  onOpenProPlans,
  onRefreshHub,
+ noel = false,
+ onOccasionVoted,
 }: SheetProps) {
  const [copied, setCopied] = useState<'address' | 'share' | null>(null);
  const [imgFailed, setImgFailed] = useState(false);
  const [noteDraft, setNoteDraft] = useState(existingNote);
  const [noteSavedMsg, setNoteSavedMsg] = useState('');
  const [subBusy, setSubBusy] = useState(false);
+ const [myOccVote, setMyOccVote] = useState<OccasionKind | null>(null);
+ const [occVoteBusy, setOccVoteBusy] = useState(false);
+ const [occVoteMsg, setOccVoteMsg] = useState('');
 
  useEffect(() => {
   setCopied(null);
   setImgFailed(false);
   setNoteDraft(existingNote || '');
   setNoteSavedMsg('');
+  setMyOccVote(r ? loadMyOccasionVote(r.id) : null);
+  setOccVoteMsg('');
  }, [r?.id, existingNote]);
 
  useEffect(() => {
@@ -329,6 +377,7 @@ export function CardActionSheet({
  const showImage = Boolean(r.image_url && !imgFailed);
  const w = r.weather;
  const pop = getPopularityInfo(r.popularity_badge, r.popularity_saves);
+ const occ = r.occasion_info ?? null;
 
  async function copyAddress() {
   if (!r) return;
@@ -385,6 +434,45 @@ export function CardActionSheet({
   setSubBusy(false);
  }
 
+ async function handleVoteOccasion(choice: OccasionKind) {
+  if (!r || occVoteBusy) return;
+  const nextChoice: OccasionKind | null = myOccVote === choice ? null : choice;
+  setOccVoteBusy(true);
+  setOccVoteMsg('');
+  try {
+   const res = await api<{
+    ok: boolean;
+    myVote: OccasionKind | null;
+    date_votes: number;
+    solo_votes: number;
+    occasion_info: OccasionInfo | null;
+   }>(`/restaurants/${r.id}/occasion-vote`, 'POST', { occasion: nextChoice });
+   setMyOccVote(res.myVote);
+   saveMyOccasionVote(r.id, res.myVote);
+   if (onOccasionVoted) {
+    onOccasionVoted(r.id, {
+     date_votes: res.date_votes,
+     solo_votes: res.solo_votes,
+     occasion_info: res.occasion_info,
+    });
+   }
+   setOccVoteMsg(
+    res.myVote === 'date'
+     ? '✓ Đã ghi nhận bình chọn Hợp hẹn hò!'
+     : res.myVote === 'solo'
+       ? '✓ Đã ghi nhận bình chọn Hợp đi một mình!'
+       : 'Đã rút bình chọn.',
+   );
+  } catch (e) {
+   setOccVoteMsg((e as Error).message);
+  } finally {
+   setOccVoteBusy(false);
+  }
+ }
+
+ const dateVotes = r.date_votes ?? occ?.dateVotes ?? 0;
+ const soloVotes = r.solo_votes ?? occ?.soloVotes ?? 0;
+
  return (
   <div className="action-sheet-backdrop" role="dialog" aria-modal="true" aria-label={r.name} onClick={onClose}>
    <div className={`action-sheet-card ${tone.cls}`} onClick={(e) => e.stopPropagation()}>
@@ -422,6 +510,63 @@ export function CardActionSheet({
     )}
 
     <div className="action-sheet-scroll">
+     {noel && (
+      <div className={`sheet-occasion-box${occ ? ` is-${occ.kind}` : ''}`}>
+       <div className="sheet-occasion-head">
+        <b className="sheet-occasion-title">
+         {occ ? (
+          <>
+           {occ.kind === 'date' ? <CoupleHeartIcon size={15} /> : <SoloHeadphoneIcon size={15} />}
+           <span>{occ.detailTitle}</span>
+          </>
+         ) : (
+          <>
+           <ChristmasTreeIcon size={15} />
+           <span>Quán này phù hợp đi cùng ai?</span>
+          </>
+         )}
+        </b>
+        <p className="sheet-occasion-reason">
+         {occ
+          ? occ.reason
+          : 'Bấm xác nhận cảm nhận thực tế để gợi ý chuẩn hơn cho các cặp đôi & người độc thân mùa Noel.'}
+        </p>
+       </div>
+
+       <div className="sheet-occasion-vote-row" role="group" aria-label="Xác nhận quán hợp hẹn hò hoặc đi một mình">
+        <button
+         type="button"
+         disabled={occVoteBusy}
+         className={`occasion-vote-btn is-date${myOccVote === 'date' ? ' is-voted' : ''}`}
+         onClick={() => handleVoteOccasion('date')}
+        >
+         <CoupleHeartIcon size={14} />
+         <span>Hợp hẹn hò{dateVotes > 0 ? ` (${dateVotes})` : ''}</span>
+        </button>
+
+        <button
+         type="button"
+         disabled={occVoteBusy}
+         className={`occasion-vote-btn is-solo${myOccVote === 'solo' ? ' is-voted' : ''}`}
+         onClick={() => handleVoteOccasion('solo')}
+        >
+         <SoloHeadphoneIcon size={14} />
+         <span>Hợp đi 1 mình{soloVotes > 0 ? ` (${soloVotes})` : ''}</span>
+        </button>
+       </div>
+
+       <small className="sheet-occasion-foot">
+        {occVoteMsg
+         ? occVoteMsg
+         : occ?.tier === 'admin'
+           ? '✓ Quán được Quản trị viên Tìm quán ngon tuyển chọn trực tiếp.'
+           : occ?.tier === 'community'
+             ? '✓ Đã đạt ≥ 3 lượt xác nhận từ thực khách — được ưu tiên gợi ý.'
+             : 'Đủ ≥ 3 thực khách xác nhận sẽ chuyển sang nhãn ✓ Được xác nhận.'}
+       </small>
+      </div>
+     )}
+
      <div className="action-bento-grid">
       <button
        type="button"

@@ -104,7 +104,7 @@ const server = http.createServer((req, res) => {
   pathname === '/api/locations/resolve' ||
   pathname === '/api/collections' ||
   /^\/api\/collections\/[a-f0-9-]{36}(\/items(\/[a-f0-9-]{36})?)?$/.test(pathname) ||
-  /^\/api\/restaurants\/[a-f0-9-]{36}\/(visit|favorite|note|reviews|reports)$/.test(pathname) ||
+  /^\/api\/restaurants\/[a-f0-9-]{36}\/(visit|favorite|occasion-vote|note|reviews|reports)$/.test(pathname) ||
   (isHttpsPublicGateway && (
    pathname === '/api/admin/cms/auth/google' ||
    pathname === '/api/admin/cms/analytics' ||

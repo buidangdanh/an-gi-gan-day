@@ -86,6 +86,7 @@ before(async () => {
   '012_auth_security_and_verification.sql',
   '013_admin_cms_and_analytics.sql',
   '014_seasonal_theme.sql',
+  '015_occasion_suitability.sql',
  ]) {
   await db.query(readFileSync('db/' + f, 'utf8'));
  }

@@ -231,11 +231,12 @@ class ApiController {
    if (method === 'DELETE' && itemId) return service.toggleCollectionItem(s, colId, itemId, false);
   }
 
-  const m = path.match(/^\/restaurants\/([^/]+)\/(visit|favorite|note|eligibility|reviews|reports)$/);
+  const m = path.match(/^\/restaurants\/([^/]+)\/(visit|favorite|occasion-vote|note|eligibility|reviews|reports)$/);
   if (m) {
    const [, id, action] = m;
    if (method === 'POST' && action === 'visit') return service.visit(s, id);
    if ((method === 'POST' || method === 'DELETE') && action === 'favorite') return service.favorite(s, id, method === 'POST');
+   if (method === 'POST' && action === 'occasion-vote') return service.voteOccasion(req, s, id, req.body);
    if (method === 'PUT' && action === 'note') return service.saveNote(s, id, req.body);
    if (method === 'DELETE' && action === 'note') return service.deleteNote(s, id);
    if (method === 'GET' && action === 'eligibility') return service.eligibility(s, id);
