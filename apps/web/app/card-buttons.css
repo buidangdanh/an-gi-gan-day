@@ -1289,12 +1289,14 @@
 /* Primary Decision Action Bar below the 4 cards */
 .decision-bar {
  display: grid;
- grid-template-columns: 1.5fr 1fr;
+ grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+ align-items: stretch;
  gap: 12px;
  margin-top: 18px;
 }
 
 .shuffle-btn {
+ height: 100%;
  min-height: 54px;
  padding: 12px 20px;
  border-radius: 14px;
@@ -1302,12 +1304,25 @@
  color: #ffffff;
  font-size: 15px;
  font-weight: 700;
- display: inline-flex;
+ line-height: 1.25;
+ white-space: nowrap;
+ display: flex;
  align-items: center;
  justify-content: center;
  gap: 10px;
  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.26);
  transition: filter 0.15s, transform 0.12s;
+}
+
+.shuffle-btn-label {
+ display: inline-flex;
+ align-items: center;
+ gap: 7px;
+ min-width: 0;
+}
+
+.shuffle-refresh-glyph {
+ flex-shrink: 0;
 }
 
 .shuffle-btn:hover {
@@ -1320,6 +1335,7 @@
 }
 
 .quick-pick-btn {
+ height: 100%;
  min-height: 54px;
  padding: 12px 18px;
  border-radius: 14px;
@@ -1328,7 +1344,9 @@
  color: #0369a1;
  font-size: 14px;
  font-weight: 700;
- display: inline-flex;
+ line-height: 1.25;
+ white-space: nowrap;
+ display: flex;
  align-items: center;
  justify-content: center;
  gap: 8px;
@@ -1731,14 +1749,14 @@
  }
 
  .decision-bar {
-  grid-template-columns: 1.35fr 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 7px;
   position: sticky;
   bottom: 8px;
   z-index: 10;
   background: rgba(240, 247, 255, 0.92);
   backdrop-filter: blur(10px);
-  padding: 8px;
+  padding: 7px;
   border-radius: 16px;
   border: 1px solid #c9e0f5;
   box-shadow: 0 8px 24px rgba(2, 132, 199, 0.14);
@@ -1747,8 +1765,17 @@
  .shuffle-btn,
  .quick-pick-btn {
   min-height: 46px;
-  font-size: 13px;
-  padding: 10px 12px;
+  font-size: clamp(11.5px, 3.25vw, 13px);
+  padding: 10px 10px;
+  gap: 6px;
+ }
+
+ .shuffle-btn-label {
+  gap: 5px;
+ }
+
+ .shuffle-btn.is-noel-pine-btn .shuffle-refresh-glyph {
+  display: none;
  }
 
  .round-meta .kbd-hint {
@@ -1762,6 +1789,10 @@
 
 @media (max-width: 350px) {
  .food-grid {
+  grid-template-columns: 1fr;
+ }
+
+ .decision-bar {
   grid-template-columns: 1fr;
  }
 }

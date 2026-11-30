@@ -883,7 +883,7 @@ export default function UnifiedDiscovery() {
           disabled={loading || busy || picking}
           onClick={nextFour}
          >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+          <span className="shuffle-btn-label">
            {isNoel && <ChristmasTreeIcon size={16} />}
            <span>
             {loading
@@ -895,7 +895,7 @@ export default function UnifiedDiscovery() {
               : 'Quay lại từ đầu'}
            </span>
           </span>
-          <span aria-hidden="true">↻</span>
+          <span className="shuffle-refresh-glyph" aria-hidden="true">↻</span>
          </button>
 
          <button
