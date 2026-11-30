@@ -3174,13 +3174,107 @@
  transform: translateY(-1px);
 }
 
+/* 7. Noel Music Box Toggle Pill ("Jingle Bells") in Topbar */
+.noel-music-btn {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+ min-height: 38px;
+ padding: 6px 12px;
+ border-radius: 999px;
+ font-size: 12px;
+ font-weight: 700;
+ line-height: 1;
+ white-space: nowrap;
+ flex-shrink: 0;
+ transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+
+.noel-music-btn.is-on {
+ background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+ border: 1px solid #fda4af;
+ color: #be123c;
+ box-shadow: 0 3px 10px rgba(225, 29, 72, 0.12);
+}
+
+.noel-music-btn.is-on:hover {
+ background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+ border-color: #fb7185;
+ transform: translateY(-1px);
+}
+
+.noel-music-btn.is-off {
+ background: #f8fafc;
+ border: 1px solid #cbd5e1;
+ color: #64748b;
+}
+
+.noel-music-btn.is-off:hover {
+ background: #f1f5f9;
+ border-color: #94a3b8;
+ color: #334155;
+}
+
+.noel-music-icon {
+ flex-shrink: 0;
+}
+
+.noel-eq-bars {
+ display: inline-flex;
+ align-items: flex-end;
+ gap: 2px;
+ height: 12px;
+ flex-shrink: 0;
+}
+
+.noel-eq-bars i {
+ display: block;
+ width: 2.5px;
+ border-radius: 2px;
+ background: #e11d48;
+ animation: noelEqBounce 0.78s ease-in-out infinite;
+}
+
+.noel-eq-bars i:nth-child(1) {
+ height: 6px;
+ animation-delay: 0s;
+}
+
+.noel-eq-bars i:nth-child(2) {
+ height: 11px;
+ background: #15803d;
+ animation-delay: 0.18s;
+}
+
+.noel-eq-bars i:nth-child(3) {
+ height: 8px;
+ background: #d97706;
+ animation-delay: 0.34s;
+}
+
+@keyframes noelEqBounce {
+ 0%, 100% { transform: scaleY(0.45); }
+ 50% { transform: scaleY(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
  .noel-flake,
- .noel-bulb-group {
+ .noel-bulb-group,
+ .noel-eq-bars i {
   animation: none !important;
  }
  .noel-snow-layer {
   display: none;
+ }
+}
+
+@media (max-width: 720px) {
+ .noel-music-btn {
+  min-height: 34px;
+  padding: 5px 9px;
+  gap: 5px;
+  font-size: 11.5px;
  }
 }
 
@@ -3190,6 +3284,13 @@
   right: 8px;
   bottom: -14px;
   height: 15px;
+ }
+ .noel-music-label {
+  display: none;
+ }
+ .noel-music-btn {
+  padding: 5px 9px;
+  min-width: 34px;
  }
  .noel-snow-toggle span {
   display: none;

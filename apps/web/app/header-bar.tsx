@@ -10,6 +10,7 @@ import {
  Restaurant,
 } from './api';
 import { BrandLogo } from './brand-logo';
+import { NoelMusicToggle } from './noel-music';
 import { FestiveLightsGarland } from './seasonal-noel';
 
 export type SavedPlace = {
@@ -844,6 +845,7 @@ export function HeaderBar({
     </div>
 
     <div className="topbar-right">
+     {noel && <NoelMusicToggle />}
      <button
       type="button"
       className={`account-first-btn${isPro ? ' is-pro-member' : ''}`}
