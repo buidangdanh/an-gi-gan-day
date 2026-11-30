@@ -52,7 +52,7 @@ Cloudflare Named Tunnel ("timquanngon")
    │  httpHostHeader: 127.0.0.1:3181
    ▼
 Gateway bảo vệ cục bộ (127.0.0.1:3181 — scripts/phone-preview.mjs)
-   │  Chặn tuyệt đối /admin, webhook nội bộ; cho phép Web + API người dùng
+   │  Chặn ADMIN_TOKEN thô & webhook nội bộ; mở Web + API + /admin (chỉ Google hnverynice@gmail.com)
    ▼
 Next.js Web Server (127.0.0.1:3100 — apps/web)
    │  Rewrite /api/* sang cổng 4100
